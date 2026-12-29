@@ -1921,6 +1921,12 @@ static tabs_exit run_tabs(spotify_session *session, bool still_offline)
 			break;
 		}
 		case TAB_PLAYER:
+			/* Plain lyrics scroll with the left stick. */
+			if ((down & (KEY_CPAD_UP | KEY_CPAD_DOWN)) &&
+			    lyrics_shows(lyrics_wanted, lyrics_setting,
+			                 lyrics_feed_state()))
+				top_lyrics_scroll((down & KEY_CPAD_UP) ? -1 : 1);
+			lyrics_drag(down, held);
 			if (queue_open) {
 				queue_view_sync();
 				switch (view_queue_update(down)) {
@@ -1942,12 +1948,6 @@ static tabs_exit run_tabs(spotify_session *session, bool still_offline)
 				}
 				break;
 			}
-			/* Plain lyrics scroll with the left stick. */
-			if ((down & (KEY_CPAD_UP | KEY_CPAD_DOWN)) &&
-			    lyrics_shows(lyrics_wanted, lyrics_setting,
-			                 lyrics_feed_state()))
-				top_lyrics_scroll((down & KEY_CPAD_UP) ? -1 : 1);
-			lyrics_drag(down, held);
 			switch (view_player_update(down)) {
 			case PLAYER_ACTION_TOGGLE:
 				player_toggle();

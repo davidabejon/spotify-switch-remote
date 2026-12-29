@@ -117,8 +117,8 @@ static top_mode current_mode(app_tab tab)
 {
 	top_mode mode = top_mode_in_settings(
 		top_mode_for(tab, phase, detail != NULL), settings_level);
-	/* The queue's page keeps the cover: the lyrics are the player's own. */
-	return top_mode_with_lyrics(mode, lyrics_on && !queue_page);
+	/* The queue's page shows them too, over the same cover. */
+	return top_mode_with_lyrics(mode, lyrics_on);
 }
 
 /* While a track loads on the player, its panel shows the loading bars: the

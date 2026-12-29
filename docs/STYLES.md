@@ -399,6 +399,8 @@ Los botones de letra y cola llevan su glifo (X, Y), así que la barra de botones
 
 ### 7.2 Cola
 
+Con la letra activada en Reproducción, sigue sobre la carátula al abrir la cola.
+
 Como Reproducción: la carátula en su sitio y, debajo, título y artista de lo que suena, el botón
 de volver y el nombre de lo que hay en cola. A la derecha, sin banda de cabecera, «A
 continuación» con las marcas de aleatorio y repetición y la posición, y 6 filas. La lista no
