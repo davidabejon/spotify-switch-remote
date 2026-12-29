@@ -40,7 +40,7 @@ WARN   := -Wall -Wextra
 # mbedTLS 2, which would clash with the one built here.
 LIBS := -L$(PORTLIBS)/lib -L$(LIBNX)/lib -lSDL2_ttf -lSDL2 -lfreetype \
         -lharfbuzz -lfreetype -lpng16 -lbz2 -lz -lEGL -lGLESv2 -lglapi \
-        -ldrm_nouveau -lnx -lm
+        -ldrm_nouveau -lnx -lstdc++ -lm
 
 NROFLAGS := --icon=$(CURDIR)/$(ICON) --nacp=$(TARGET).nacp --romfsdir=$(CURDIR)/$(ROMFS)
 

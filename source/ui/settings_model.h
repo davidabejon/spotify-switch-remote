@@ -257,8 +257,8 @@ static inline str_id settings_page_title(settings_page page)
 
 /* The values: the option's index. Language: the lang_id. */
 enum { SETTINGS_SOUND_STEREO, SETTINGS_SOUND_MONO, SETTINGS_SOUND_COUNT };
-/* What closing the lid does with music on: the screens go dark and it
- * plays on, or the console sleeps as with any game. */
+/* "When idle" with music on: it plays on, or the console follows its
+ * auto-sleep setting as with any game. */
 enum { SETTINGS_LID_PLAY, SETTINGS_LID_SLEEP, SETTINGS_LID_COUNT };
 /* The tab the app opens on (main.c maps them to tabs_logic.h's). */
 enum {

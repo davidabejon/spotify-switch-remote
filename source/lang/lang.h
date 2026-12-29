@@ -352,7 +352,7 @@ typedef enum {
 	STR_SETTINGS_DESC_AUTOSYNC,
 	STR_SETTINGS_DESC_RECONNECT,
 	STR_SETTINGS_DESC_PAIR,
-	/* General: the tab on start, the lid, the recent searches. */
+	/* General: the tab on start, when idle, the recent searches. */
 	STR_SETTINGS_START_TAB,
 	STR_SETTINGS_TAB_HOME,
 	STR_SETTINGS_TAB_SEARCH,
