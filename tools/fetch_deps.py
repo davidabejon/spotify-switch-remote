@@ -14,6 +14,8 @@ import shutil
 import sys
 import tarfile
 import tempfile
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -30,14 +32,35 @@ QRCODEGEN_SHA256 = {
 DEPS = Path(__file__).resolve().parent.parent / "source" / "deps"
 
 
+def download(url: str, timeout: int = 90) -> bytes:
+    """The body of `url`. A rate limit, server error or dropped connection is
+    retried: CI runners share addresses, and GitHub limits them."""
+    for wait in (5, 15, 45, 90):
+        try:
+            with urllib.request.urlopen(url, timeout=timeout) as response:
+                return response.read()
+        except urllib.error.HTTPError as error:
+            if error.code != 429 and error.code < 500:
+                raise
+            after = error.headers.get("Retry-After", "")
+            if after.isdigit():
+                wait = max(wait, min(int(after), 300))
+            reason = error
+        except OSError as error:
+            reason = error
+        print(f"  {reason}; retrying in {wait} s", flush=True)
+        time.sleep(wait)
+    with urllib.request.urlopen(url, timeout=timeout) as response:
+        return response.read()
+
+
 def pinned(path: Path, url: str, digest: str) -> bytes:
     """The bytes of `path`, downloaded if it is missing, with their sum checked."""
     if path.is_file():
         data = path.read_bytes()
     else:
         print(f"Downloading {path.name}...", flush=True)
-        with urllib.request.urlopen(url, timeout=90) as response:
-            data = response.read()
+        data = download(url)
     if hashlib.sha256(data).hexdigest() != digest:
         raise SystemExit(f"{path.name}: checksum mismatch")
     return data
@@ -82,8 +105,7 @@ def mbedtls() -> None:
     print(f"Downloading {name}...", flush=True)
     url = ("https://github.com/Mbed-TLS/mbedtls/releases/download/"
            f"{name}/{name}.tar.bz2")
-    with urllib.request.urlopen(url, timeout=180) as response:
-        archive = response.read()
+    archive = download(url, timeout=180)
     if hashlib.sha256(archive).hexdigest() != MBEDTLS_SHA256:
         raise SystemExit("mbedTLS archive checksum mismatch")
     wanted = (f"{name}/include/", f"{name}/library/", f"{name}/LICENSE")
