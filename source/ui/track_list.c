@@ -319,9 +319,9 @@ static const char *track_artist(const sp_track *t)
 }
 
 /* Width of a row's text column. */
-static int row_text_width(void)
+static int row_text_width(const track_list *l)
 {
-	ui_rect row = list_row_rect(0);
+	ui_rect row = list_row_rect_in(l->frame, 0);
 	return row.x + row.w - SP_2 - list_text_x(row);
 }
 
@@ -343,7 +343,7 @@ static void parse_row(track_list *l, int index, int width)
 		/* A section's title alone, across the row (5.3). */
 		parse(&l->duration[w], l->buf[w], "");
 		l->duration_width[w] = 0;
-		ui_rect row0 = list_row_rect(0);
+		ui_rect row0 = list_row_rect_in(l->frame, 0);
 		int room = row0.w - 2 * SP_1;
 		if (r->button)
 			room -= header_button_rect(row0).w + SP_2;
@@ -426,7 +426,7 @@ void track_list_ensure_parsed(track_list *l)
 	if (l->stale || l->parsed_lang != lang_get())
 		for (int i = 0; i < TRACK_LIST_WINDOW; i++)
 			l->slot_row[i] = -1;
-	int width = row_text_width();
+	int width = row_text_width(l);
 	int end = l->count - l->base > TRACK_LIST_WINDOW
 	        ? l->base + TRACK_LIST_WINDOW : l->count;
 	int top = first_row(l);

@@ -1,14 +1,12 @@
 /* The queue: a page of the Playing tab (docs/STYLES.md 7.16), opened from
- * "3 of 24" or with Y, B back to the player.
+ * its button or with Y, B back to the player.
  *
- * Bottom screen: a header naming what is queued, with a back button, and
- * under it the whole queue in the order it plays, one row per track
- * (track_list.h), the one playing marked; it opens with that one first. A,
- * or a tap on the focused row, plays the focused track; X takes it out of
- * the queue, asked twice. The list may grow or change while open: the focus
- * stays on its track, and that row where it was.
- *
- * Top screen: the focused row's card (view_queue_preview).
+ * At the left, under the cover of what plays (drawn by the caller), its
+ * title and artist, a back button and the name of what is queued. At the
+ * right, the tracks that follow in the order they play (track_list.h),
+ * starting over when the queue repeats. A, or a tap on the focused row,
+ * plays the focused track; X takes it out of the queue, asked twice. The
+ * list may change while open: the focus stays on its track.
  *
  * It owns no queue: main.c passes it in and does what the actions say. Main
  * thread only. */
@@ -34,6 +32,7 @@ typedef struct {
 	bool shuffled;
 	queue_repeat repeat;
 	bool adding;              /* a radio's next tracks are on their way */
+	bool wraps;               /* past the end it starts over */
 } queue_info;
 
 typedef enum {
@@ -67,10 +66,6 @@ queue_view_action view_queue_update(u32 down);
 /* The track (an index into queue_info.tracks) of the last PLAY or REMOVE
  * returned. */
 int view_queue_track(void);
-
-/* The focused row's card for the top screen (STYLES.md 7.12), or NULL,
- * which it is on the track playing. */
-const detail_doc *view_queue_preview(void);
 
 /* A bubble over the queue for a moment (view_player_notice). */
 void view_queue_notice(str_id text, bool ok);

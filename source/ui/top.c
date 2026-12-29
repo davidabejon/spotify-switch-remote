@@ -117,16 +117,15 @@ static top_mode current_mode(app_tab tab)
 {
 	top_mode mode = top_mode_in_settings(
 		top_mode_for(tab, phase, detail != NULL), settings_level);
-	/* The queue's page first: the lyrics are the player's own. */
-	mode = top_mode_in_queue(mode, queue_page);
-	return top_mode_with_lyrics(mode, lyrics_on);
+	/* The queue's page keeps the cover: the lyrics are the player's own. */
+	return top_mode_with_lyrics(mode, lyrics_on && !queue_page);
 }
 
 /* While a track loads on the player, its panel shows the loading bars: the
  * column does not add a second indicator. */
 static bool spinner_shows(top_mode mode)
 {
-	return spinning && !(phase == PLAYER_PHASE_LOADING &&
+	return spinning && !(phase == PLAYER_PHASE_LOADING && !queue_page &&
 	                     (mode == TOP_ART_BIG || mode == TOP_LYRICS));
 }
 

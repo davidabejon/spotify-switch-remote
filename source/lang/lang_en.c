@@ -158,6 +158,7 @@ const char *const lang_strings_en[STR_COUNT] = {
 	[STR_PLAYER_FINISHED_TITLE] = "Track finished",
 	[STR_PLAYER_IDLE] = "Nothing playing yet.",
 	[STR_PLAYER_UP_NEXT] = "Up next",
+	[STR_QUEUE_END] = "Nothing else queued",
 	[STR_HINT_QUEUE] = "Queue",
 	[STR_HINT_QUEUE_REMOVE] = "Remove",
 	[STR_QUEUE_OF_FMT] = "Queue · %s",

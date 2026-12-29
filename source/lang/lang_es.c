@@ -159,6 +159,7 @@ const char *const lang_strings_es[STR_COUNT] = {
 	[STR_PLAYER_FINISHED_TITLE] = "Pista terminada",
 	[STR_PLAYER_IDLE] = "Todavía no suena nada.",
 	[STR_PLAYER_UP_NEXT] = "A continuación",
+	[STR_QUEUE_END] = "No hay más canciones",
 	[STR_HINT_QUEUE] = "Cola",
 	[STR_HINT_QUEUE_REMOVE] = "Quitar",
 	[STR_QUEUE_OF_FMT] = "Cola · %s",

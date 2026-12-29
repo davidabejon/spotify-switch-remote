@@ -384,6 +384,13 @@ Sigue la pantalla «Reproduciendo» de Spotify en televisión, con la identidad 
 
 Los botones de letra y cola llevan su glifo (X, Y), así que la barra de botones no los repite.
 
+### 7.2 Cola
+
+Como Reproducción: la carátula en su sitio y, debajo, título y artista de lo que suena, el botón
+de volver y el nombre de lo que hay en cola. A la derecha, sin banda de cabecera, «A
+continuación» con las marcas de aleatorio y repetición y la posición, y 7 filas. La lista no
+incluye la pista que suena; con la repetición de la cola sigue desde el principio.
+
 ---
 
 ## 8. Movimiento

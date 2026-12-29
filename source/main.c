@@ -506,6 +506,7 @@ static void queue_view_sync(void)
 		          playback_queue_count < PLAYBACK_QUEUE_MAX &&
 		          (!queue_feed_idle() ||
 		           queue_wants_more(queue_pos, playback_queue_count)),
+		.wraps = queue_wraps_now(),
 	});
 }
 
@@ -521,9 +522,6 @@ static const detail_doc *top_detail_sync(void)
 	else if (active_view == VIEW_TABS && active_tab == TAB_HOME)
 		/* The focused tile's card: a preview of what A opens. */
 		doc = view_home_preview();
-	else if (queue_showing())
-		/* The focused track's card, as in the results. */
-		doc = view_queue_preview();
 	else if (active_view == VIEW_TABS && active_tab == TAB_SEARCH)
 		/* The focused result's card, under the strip of kinds. */
 		doc = view_results_preview();

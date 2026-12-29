@@ -69,13 +69,6 @@ static inline top_mode top_mode_for(app_tab tab, player_phase phase,
 	return tab == TAB_PLAYER ? TOP_ART_BIG : TOP_NOW_CARD;
 }
 
-/* The queue's page (7.16) shows the "now playing" card, with its times,
- * where the player shows the big cover. */
-static inline top_mode top_mode_in_queue(top_mode mode, bool queue_page)
-{
-	return queue_page && mode == TOP_ART_BIG ? TOP_NOW_CARD : mode;
-}
-
 /* X on the player (7.5): the lyrics take the big cover's place, and only
  * its place. */
 static inline top_mode top_mode_with_lyrics(top_mode mode, bool lyrics)

@@ -1,6 +1,5 @@
 #include "view_queue.h"
 
-#include "art_cache.h"
 #include "draw.h"
 #include "icons.h"
 #include "list_logic.h"
@@ -9,6 +8,7 @@
 #include "queue_logic.h"
 #include "theme.h"
 #include "track_list.h"
+#include "ui.h"
 #include "ui_font.h"
 
 #include <citro2d.h>
@@ -18,7 +18,7 @@
 
 #define STATIC_GLYPHS 384
 /* The header: its two lines and the position. */
-#define HEADER_GLYPHS (UI_FIELD_SIZE + 128)
+#define HEADER_GLYPHS (3 * UI_FIELD_SIZE + 128)
 /* "Press X again to remove" stays, and X is waited for, this long (2 s,
  * as in the downloads manager, 7.13). */
 #define CONFIRM_FRAMES 120
@@ -31,18 +31,24 @@ static const u32 glyph_colors[GLYPH_COUNT] = { COL_BTN_A, COL_BTN_B,
 
 static track_list list;
 static queue_info info;
-/* The order as the list last saw it: what changed says whether the rows
- * moved or only grew. */
+/* The tracks after the one playing, the list's rows. */
+static int upcoming[TRACK_LIST_MAX];
+/* The rows as the list last saw them: what changed says whether they moved
+ * or only grew. */
 static int seen[TRACK_LIST_MAX];
 static int seen_count;
 static bool opening = true;
 /* The focused row was asked to be removed: the next order lacks it. */
 static bool removing;
 
-static C2D_TextBuf static_buf, header_buf;
+static C2D_TextBuf static_buf, header_buf, scratch_buf;
 static C2D_Text letter_text[GLYPH_COUNT];
 static C2D_Text hint_play, hint_remove, hint_back, bubble_text, adding_text;
 static C2D_Text kicker_text, name_text, place_text;
+static C2D_Text next_text, end_text, title_text, artist_text;
+/* The track playing, as parsed: its title's width, and its URI. */
+static int title_w;
+static char playing[sizeof(((sp_track *)0)->uri)];
 /* What the header was parsed from. */
 static queue_origin origin;
 /* The list's name: its width, and when its marquee (5.15) started. */
@@ -66,11 +72,6 @@ static str_id bubble_id = STR_QUEUE_REMOVE_AGAIN;
 static bool bubble_ok;
 static int armed = -1;
 
-/* The top screen's card, and the track it was built from. */
-static detail_doc preview;
-static char preview_uri[sizeof(((sp_track *)0)->uri)];
-static int preview_still;
-
 typedef struct {
 	track_list_look list;
 	int count;
@@ -79,7 +80,7 @@ typedef struct {
 	bool back, shuffled, adding;
 	queue_repeat repeat;
 	int current;
-	int roll;               /* the name's marquee; -1 when it fits */
+	int roll, title_roll;   /* the marquees; -1 when they fit */
 } queue_look;
 static queue_look drawn;
 static bool drawn_valid;
@@ -90,7 +91,8 @@ bool view_queue_init(void)
 {
 	static_buf = C2D_TextBufNew(STATIC_GLYPHS);
 	header_buf = C2D_TextBufNew(HEADER_GLYPHS);
-	if (!static_buf || !header_buf ||
+	scratch_buf = C2D_TextBufNew(UI_FIELD_SIZE);
+	if (!static_buf || !header_buf || !scratch_buf ||
 	    !track_list_init(&list, TRACK_LIST_THUMBS)) {
 		view_queue_exit();
 		return false;
@@ -102,7 +104,7 @@ bool view_queue_init(void)
 
 void view_queue_exit(void)
 {
-	C2D_TextBuf *bufs[] = { &static_buf, &header_buf };
+	C2D_TextBuf *bufs[] = { &static_buf, &header_buf, &scratch_buf };
 	for (size_t i = 0; i < sizeof(bufs) / sizeof(bufs[0]); i++) {
 		if (*bufs[i])
 			C2D_TextBufDelete(*bufs[i]);
@@ -144,81 +146,48 @@ static int focused_track(void)
 	       ? seen[list.selected] : -1;
 }
 
-/* The card of the focused row: rebuilt when its track changes, its picture
- * asked once the focus has rested (as view_results_preview). */
-static void follow_preview(void)
-{
-	int track = focused_track();
-	const sp_track *t = track >= 0 ? &info.tracks[track] : NULL;
-	const char *uri = t ? t->uri : "";
-	if (strcmp(uri, preview_uri) != 0 || (t && preview.tracks != t)) {
-		snprintf(preview_uri, sizeof(preview_uri), "%s", uri);
-		preview_still = 0;
-		unsigned serial = preview.serial + 1;
-		memset(&preview, 0, sizeof(preview));
-		preview.serial = serial;
-		preview.listeners = -1;
-		if (!t)
-			return;
-		preview.kind = DETAIL_TRACK;
-		preview.state = DETAIL_READY;
-		preview.preview = preview.single = true;
-		/* As the results' card: a longer URI would name another. */
-		size_t uri_len = strlen(t->uri);
-		if (uri_len < sizeof(preview.uri))
-			memcpy(preview.uri, t->uri, uri_len + 1);
-		snprintf(preview.title, sizeof(preview.title), "%s", t->name);
-		snprintf(preview.subtitle, sizeof(preview.subtitle), "%s", t->artist);
-		snprintf(preview.art_small, sizeof(preview.art_small), "%s",
-		         t->art_small);
-		/* The row itself, read where it is: nothing copied. */
-		preview.tracks = (sp_track *)t;
-		preview.count = preview.capacity = 1;
-		if (art_cache_has(t->art_large))
-			snprintf(preview.art, sizeof(preview.art), "%s", t->art_large);
-		return;
-	}
-	if (t && !preview.art[0] && ++preview_still == PREVIEW_DELAY)
-		snprintf(preview.art, sizeof(preview.art), "%s", t->art_large);
-}
-
-const detail_doc *view_queue_preview(void)
-{
-	/* The playing track has no card of its own here: the top screen
-	 * shows what plays. */
-	return preview_uri[0] && list.selected != info.current ? &preview : NULL;
-}
-
 void view_queue_set(const queue_info *next)
 {
 	info = *next;
-	int count = info.count < 0 ? 0
-	          : info.count > TRACK_LIST_MAX ? TRACK_LIST_MAX : info.count;
+	int count = 0;
+	for (int i = 1; i < info.count && count < TRACK_LIST_MAX; i++) {
+		int p = info.current + i;
+		if (p >= info.count) {
+			if (!info.wraps)
+				break;
+			p -= info.count;
+		}
+		upcoming[count++] = info.order[p];
+	}
+	const sp_track *now = info.current >= 0 && info.current < info.count
+	                      ? &info.tracks[info.order[info.current]] : NULL;
+	if (strcmp(playing, now ? now->uri : "") != 0) {
+		snprintf(playing, sizeof(playing), "%s", now ? now->uri : "");
+		name_ms = osGetTime();
+		stale = true;
+	}
 	if (info.origin->kind != origin.kind ||
 	    strcmp(info.origin->name, origin.name) != 0) {
 		origin = *info.origin;
 		name_ms = osGetTime();
 		stale = true;
 	}
-	if (info.current != place_current || count != place_count) {
+	if (info.current != place_current || info.count != place_count) {
 		place_current = info.current;
-		place_count = count;
+		place_count = info.count;
 		stale = true;
 	}
 	if (opening) {
 		opening = false;
 		/* Before scrolling: it counts towards how far the list goes. */
 		track_list_set_tail(&list, info.adding);
-		track_list_set_order(&list, info.order);
-		track_list_set(&list, info.tracks, count, info.current);
-		track_list_set_current(&list, info.current);
-		/* The track playing first, what comes next under it. */
-		track_list_scroll_to(&list, info.current);
-		preview_uri[0] = '\0';
+		track_list_set_order(&list, upcoming);
+		track_list_set(&list, info.tracks, count, 0);
+		track_list_scroll_to(&list, 0);
 	} else if (count != seen_count ||
-	           memcmp(seen, info.order,
+	           memcmp(seen, upcoming,
 	                  (size_t)count * sizeof(seen[0])) != 0) {
-		if (queue_only_grew(seen, seen_count, info.order, count)) {
+		if (queue_only_grew(seen, seen_count, upcoming, count)) {
 			track_list_extend(&list, count);
 		} else if (removing) {
 			/* The tracks are numbered anew, so none is followed; the
@@ -229,15 +198,16 @@ void view_queue_set(const queue_info *next)
 			track_list_scroll_to(&list, first);
 		} else {
 			track_list_resync(&list, count,
-			                  queue_focus_follow(info.order, count,
+			                  queue_focus_follow(upcoming, count,
 			                                     focused_track(),
 			                                     list.selected));
 		}
 	}
 	removing = false;
-	memcpy(seen, info.order, (size_t)count * sizeof(seen[0]));
+	memcpy(seen, upcoming, (size_t)count * sizeof(seen[0]));
 	seen_count = count;
-	track_list_set_current(&list, info.current);
+	/* The list reads its rows where they are. */
+	track_list_set_order(&list, upcoming);
 	/* After the rows: a radio's new ones take the loading row's place
 	 * without the list moving. */
 	track_list_set_tail(&list, info.adding);
@@ -251,17 +221,23 @@ static void parse(C2D_Text *text, const char *string)
 	C2D_TextOptimize(text);
 }
 
-/* Where the header's text starts, right of the back button. */
+/* Where what is queued starts, right of the back button. */
 static int header_text_x(void)
 {
 	ui_rect back = list_queue_back_rect();
-	return back.x + back.w + SP_3;
+	return back.x + back.w + SP_2;
 }
 
-/* The room of the list's name: up to the right margin. */
+/* The column under the cover (now_big_art_rect), in panel coordinates. */
+static int column_x(void)
+{
+	return list_queue_back_rect().x;
+}
+
+/* The room of the list's name: up to the cover's right edge. */
 static int name_box_w(void)
 {
-	return SCREEN_BOTTOM_W - SP_2 - header_text_x();
+	return column_x() + ART_BIG - header_text_x();
 }
 
 /* "Queue - Album" over the album's name, and the position. */
@@ -313,6 +289,16 @@ static void parse_header(void)
 	         place_count);
 	ui_parse(&place_text, header_buf, place);
 	C2D_TextOptimize(&place_text);
+	const sp_track *now = info.current >= 0 && info.current < info.count
+	                      ? &info.tracks[info.order[info.current]] : NULL;
+	ui_parse(&title_text, header_buf,
+	         !now ? "" : now->name[0] ? now->name : tr(STR_UNTITLED));
+	C2D_TextOptimize(&title_text);
+	title_w = ui_px_ceil(ui_text_width(&title_text, TXT_CABEZA));
+	ui_parse_fitted(&artist_text, header_buf, scratch_buf,
+	                !now ? "" : now->artist[0] ? now->artist
+	                                           : tr(STR_UNKNOWN_ARTIST),
+	                TXT_CUERPO, ART_BIG);
 }
 
 static void ensure_parsed(void)
@@ -325,6 +311,8 @@ static void ensure_parsed(void)
 		parse(&hint_remove, tr(STR_HINT_QUEUE_REMOVE));
 		parse(&adding_text, tr(STR_QUEUE_ADDING));
 		parse(&hint_back, tr(STR_HINT_BACK));
+		parse(&next_text, tr(STR_PLAYER_UP_NEXT));
+		parse(&end_text, tr(STR_QUEUE_END));
 		parse(&bubble_text, tr(bubble_id));
 		parse_header();
 		parsed_lang = lang_get();
@@ -356,6 +344,8 @@ static queue_look current_look(void)
 		.current = info.current,
 		.roll = marquee_roll((unsigned)(osGetTime() - name_ms), name_w,
 		                     name_box_w()),
+		.title_roll = marquee_roll((unsigned)(osGetTime() - name_ms),
+		                           title_w, ART_BIG),
 	};
 	for (int i = 0; i < GLYPH_COUNT; i++)
 		look.glyph[i] = press_down(&press_glyph[i]);
@@ -368,7 +358,7 @@ static bool same_look(const queue_look *a, const queue_look *b)
 	    a->bubble != b->bubble || a->back != b->back ||
 	    a->shuffled != b->shuffled || a->adding != b->adding ||
 	    a->repeat != b->repeat || a->current != b->current ||
-	    a->roll != b->roll)
+	    a->roll != b->roll || a->title_roll != b->title_roll)
 		return false;
 	for (int i = 0; i < GLYPH_COUNT; i++)
 		if (a->glyph[i] != b->glyph[i])
@@ -391,10 +381,10 @@ static void tick(void)
 
 /* --- Input ------------------------------------------------------------- */
 
-/* The track playing cannot be removed. */
+/* The rows never include the track playing. */
 static bool removable(void)
 {
-	return focused_track() >= 0 && list.selected != info.current;
+	return focused_track() >= 0;
 }
 
 static void queue(queue_view_action action, const press_state *press)
@@ -413,7 +403,7 @@ static bool handle_back(u32 down, u32 held, u32 up)
 	if (held & KEY_TOUCH) {
 		touchPosition pos;
 		hidTouchRead(&pos);
-		if (ui_rect_contains(list_queue_back_zone(), pos.px, pos.py))
+		if (ui_rect_contains(list_queue_back_rect(), pos.px, pos.py))
 			hit = 0;
 	}
 	int control;
@@ -433,7 +423,7 @@ static bool handle_back(u32 down, u32 held, u32 up)
 	return back_touch.target >= 0 || event != TOUCH_NONE;
 }
 
-static queue_view_action handle_input(u32 down)
+queue_view_action view_queue_update(u32 down)
 {
 	u32 held = hidKeysHeld();
 	u32 up = hidKeysUp();
@@ -507,14 +497,6 @@ static queue_view_action handle_input(u32 down)
 	return QUEUE_VIEW_NONE;
 }
 
-queue_view_action view_queue_update(u32 down)
-{
-	queue_view_action action = handle_input(down);
-	/* After the input: the card follows the focus in the same frame. */
-	follow_preview();
-	return action;
-}
-
 void view_queue_notice(str_id text, bool ok)
 {
 	armed = -1;
@@ -548,40 +530,54 @@ static void draw_adding(const queue_look *look)
 	ui_text(&adding_text, list_text_x(row), cy, TXT_CUERPO, COL_TEXTO_2);
 }
 
-/* The panel under the tab bar, over the rows that scroll beneath it: the
- * back button, what is queued, the marks and the position. */
+static void rolling(const C2D_Text *text, int x, int cy, float scale,
+                    u32 color, int width, int roll)
+{
+	if (roll < 0)
+		ui_text(text, x, cy, scale, color);
+	else
+		ui_text_marquee(text, x, cy, scale, color, width, roll, CANVAS_W);
+}
+
+/* The heading, over the rows that scroll beneath it, with the queue's
+ * marks and place; and the column under the cover. */
 static void draw_header(const queue_look *look)
 {
 	ui_rect r = list_queue_header_rect();
-	ui_fill(r, COL_CAPA);
-	ui_fill((ui_rect){ r.x, r.y + r.h - OUTLINE_W, r.w, OUTLINE_W },
-	        COL_TINTA);
-	ui_control_look button = { .pressed = look->back };
-	C2D_Image back = icon_image(ICON_BACK);
-	ui_icon_button(list_queue_back_rect(), UI_BUTTON_SECONDARY, button, &back);
-	int x = header_text_x();
-	int top_cy = r.y + SP_1 + ui_line_height(TXT_META) / 2;
-	ui_text(&kicker_text, x, top_cy, TXT_META, COL_TEXTO_2);
-	int name_cy = r.y + r.h - SP_1 - ui_line_height(TXT_CUERPO) / 2;
-	if (look->roll < 0)
-		ui_text(&name_text, x, name_cy, TXT_CUERPO, COL_TEXTO);
-	else
-		ui_text_marquee(&name_text, x, name_cy, TXT_CUERPO, COL_TEXTO,
-		                name_box_w(), look->roll, SCREEN_BOTTOM_W);
-	int right = SCREEN_BOTTOM_W - SP_2 -
+	ui_background((ui_rect){ r.x, TAB_H, r.w,
+	                         list.frame.top - TAB_H });
+	int cy = r.y + r.h / 2;
+	ui_text(&next_text, r.x, cy, TXT_META, COL_TEXTO_2);
+	int right = r.x + r.w -
 	            ui_px_ceil(ui_text_width(&place_text, TXT_META));
-	ui_text(&place_text, right, top_cy, TXT_META, COL_TEXTO_2);
+	ui_text(&place_text, right, cy, TXT_META, COL_TEXTO_2);
 	if (look->repeat != QUEUE_REPEAT_OFF) {
 		right -= ICON_S + SP_1;
 		C2D_Image icon = icon_image(look->repeat == QUEUE_REPEAT_TRACK
 		                            ? ICON_REPEAT_ONE : ICON_REPEAT);
-		ui_icon(&icon, right, top_cy - ICON_S / 2, COL_TEXTO_2);
+		ui_icon(&icon, right, cy - ICON_S / 2, COL_TEXTO_2);
 	}
 	if (look->shuffled) {
 		right -= ICON_S + SP_1;
 		C2D_Image icon = icon_image(ICON_SHUFFLE);
-		ui_icon(&icon, right, top_cy - ICON_S / 2, COL_TEXTO_2);
+		ui_icon(&icon, right, cy - ICON_S / 2, COL_TEXTO_2);
 	}
+
+	int left = column_x();
+	int under = FICHA_TOP + ART_BIG;
+	rolling(&title_text, left, under + SP_3 + SP_1, TXT_CABEZA, COL_TEXTO,
+	        ART_BIG, look->title_roll);
+	ui_text(&artist_text, left, under + SP_6 + SP_3, TXT_CUERPO,
+	        COL_TEXTO_2);
+	ui_control_look button = { .pressed = look->back };
+	C2D_Image back = icon_image(ICON_BACK);
+	ui_rect b = list_queue_back_rect();
+	ui_icon_button(b, UI_BUTTON_SECONDARY, button, &back);
+	int x = header_text_x();
+	ui_text(&kicker_text, x, b.y + ui_line_height(TXT_META) / 2, TXT_META,
+	        COL_TEXTO_2);
+	rolling(&name_text, x, b.y + b.h - ui_line_height(TXT_CUERPO) / 2,
+	        TXT_CUERPO, COL_TEXTO, name_box_w(), look->roll);
 }
 
 void view_queue_draw_bottom(void)
@@ -592,12 +588,19 @@ void view_queue_draw_bottom(void)
 	track_list_draw(&list, &look.list);
 	if (look.adding)
 		draw_adding(&look);
+	else if (!look.count) {
+		ui_rect row = list_row_rect_in(list.frame, 0);
+		ui_text(&end_text, row.x, row.y + row.h / 2, TXT_CUERPO,
+		        COL_TEXTO_2);
+	}
 	draw_header(&look);
 
 	ui_hint hints[GLYPH_COUNT];
 	int n = 0;
-	hints[n++] = (ui_hint){ &letter_text[GLYPH_A], &hint_play,
-	                        glyph_colors[GLYPH_A], look.glyph[GLYPH_A], NULL };
+	if (focused_track() >= 0)
+		hints[n++] = (ui_hint){ &letter_text[GLYPH_A], &hint_play,
+		                        glyph_colors[GLYPH_A],
+		                        look.glyph[GLYPH_A], NULL };
 	if (removable())
 		hints[n++] = (ui_hint){ &letter_text[GLYPH_X], &hint_remove,
 		                        glyph_colors[GLYPH_X], look.glyph[GLYPH_X],

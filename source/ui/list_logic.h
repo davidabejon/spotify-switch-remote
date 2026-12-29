@@ -103,17 +103,19 @@ typedef struct {
 	/* Slots after the last row, which scroll with the rows: the queue's
 	 * "Adding similar songs..." */
 	int tail;
+	/* How far the rows reach left of the panel's column: the queue's. */
+	int grow;
 } list_frame;
 
 static inline list_frame list_frame_full(void)
 {
-	list_frame f = { TAB_H, RESULTS_PER_PAGE, 0, 0 };
+	list_frame f = { TAB_H, RESULTS_PER_PAGE, 0, 0, 0 };
 	return f;
 }
 
 static inline list_frame list_frame_led(void)
 {
-	list_frame f = { TAB_H, RESULTS_PER_PAGE, 1, 0 };
+	list_frame f = { TAB_H, RESULTS_PER_PAGE, 1, 0, 0 };
 	return f;
 }
 
@@ -127,33 +129,32 @@ static inline ui_rect list_lead_button_rect(int scroll)
 	return r;
 }
 
-/* The queue (7.16): its header under the tab bar, and 6 rows under it. */
-#define LIST_QUEUE_HEADER_H 36
+/* The queue (7.16), laid out like the Playing tab: the cover and what is
+ * queued in the left column, and right of it a heading over the list, which
+ * reaches LIST_QUEUE_GROW left of the panel. All in panel coordinates, so
+ * the left column's are negative. */
+#define LIST_QUEUE_PANEL_X 288
+#define LIST_QUEUE_GROW 64
 
 static inline list_frame list_queue_frame(void)
 {
-	list_frame f = { TAB_H + LIST_QUEUE_HEADER_H, 6, 0, 0 };
+	list_frame f = { FICHA_TOP + SP_4, 7, 0, 0, LIST_QUEUE_GROW };
 	return f;
 }
 
+/* "Up next", with the queue's marks and place at its right. */
 static inline ui_rect list_queue_header_rect(void)
 {
-	ui_rect r = { 0, TAB_H, SCREEN_BOTTOM_W, LIST_QUEUE_HEADER_H };
+	ui_rect r = { SP_2 - LIST_QUEUE_GROW, FICHA_TOP,
+	              SCREEN_BOTTOM_W - 2 * SP_2 + LIST_QUEUE_GROW, SP_4 };
 	return r;
 }
 
-/* The header's back button, centred in it, and where the stylus takes it:
- * TOUCH_MIN wide, the header's height. */
+/* The back button, under the cover, left of what is queued. */
 static inline ui_rect list_queue_back_rect(void)
 {
-	ui_rect r = { SP_2, TAB_H + (LIST_QUEUE_HEADER_H - SP_6) / 2, SP_6,
-	              SP_6 };
-	return r;
-}
-
-static inline ui_rect list_queue_back_zone(void)
-{
-	ui_rect r = { 0, TAB_H, SP_2 + TOUCH_MIN, LIST_QUEUE_HEADER_H };
+	ui_rect r = { SP_4 - LIST_QUEUE_PANEL_X, SCREEN_H - BAR_H - SP_2 - TOUCH_MIN,
+	              TOUCH_MIN, TOUCH_MIN };
 	return r;
 }
 
@@ -166,8 +167,8 @@ static inline ui_rect list_hints_rect(void)
 /* The row in screen slot `slot` (0..f.rows-1). */
 static inline ui_rect list_row_rect_in(list_frame f, int slot)
 {
-	ui_rect r = { SP_2, f.top + SP_1 + slot * (ROW_H + SP_1),
-	              SCREEN_BOTTOM_W - 2 * SP_2, ROW_H };
+	ui_rect r = { SP_2 - f.grow, f.top + SP_1 + slot * (ROW_H + SP_1),
+	              SCREEN_BOTTOM_W - 2 * SP_2 + f.grow, ROW_H };
 	return r;
 }
 
@@ -219,7 +220,7 @@ static inline ui_rect list_row_at(int index, int scroll)
  * may start. */
 static inline bool list_area_contains_in(list_frame f, int x, int y)
 {
-	return x >= 0 && x < SCREEN_BOTTOM_W && y >= f.top &&
+	return x >= -f.grow && x < SCREEN_BOTTOM_W && y >= f.top &&
 	       y < SCREEN_H - BAR_H;
 }
 
