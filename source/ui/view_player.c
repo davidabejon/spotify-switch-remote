@@ -31,8 +31,6 @@
 #define SAVE_CONTROL 20
 #define LYRICS_CONTROL 21
 #define DEVICES_CONTROL 22
-#define VOLUME_DOWN_CONTROL 23
-#define VOLUME_UP_CONTROL 24
 #define UPNEXT_CONTROL 30
 
 /* A row's text, right of its cover. */
@@ -52,7 +50,7 @@ static C2D_Text letter_text[GLYPH_COUNT];
 static C2D_Text hint_pause, hint_play, hint_retry, hint_back, hint_lyrics;
 static C2D_Text hint_queue, hint_volume, hint_devices;
 static C2D_Text devices_key;
-static C2D_Text device_text, minus_text, plus_text;
+static C2D_Text device_text;
 static C2D_Text title_text, artist_text, album_text, queue_text;
 static C2D_Text elapsed_text, duration_text, saved_text;
 static C2D_Text next_name[UPNEXT_ROWS], next_artist[UPNEXT_ROWS];
@@ -292,8 +290,6 @@ static void parse_static(void)
 	             DEVICE_TEXT_W);
 	parse(&hint_devices, static_buf, tr(STR_DEVICES));
 	parse(&devices_key, static_buf, "RS");
-	parse(&minus_text, static_buf, "-");
-	parse(&plus_text, static_buf, "+");
 	parse(&hint_volume, static_buf, tr(STR_HINT_VOLUME));
 	parse(&stage_text, static_buf, tr(info.stage));
 	parse(&upnext_title, static_buf, tr(STR_PLAYER_UP_NEXT));
@@ -798,12 +794,6 @@ static player_action handle_touch(u32 down, u32 held, u32 up, bool *owned)
 		if (hit < 0 &&
 		    ui_rect_contains(devices_rect(), x, y))
 			hit = DEVICES_CONTROL;
-		if (hit < 0 && volume_shown()) {
-			if (ui_rect_contains(player_volume_rect(-1), x, y))
-				hit = VOLUME_DOWN_CONTROL;
-			else if (ui_rect_contains(player_volume_rect(1), x, y))
-				hit = VOLUME_UP_CONTROL;
-		}
 		if (hit < 0) {
 			bool enabled[PLAYER_LINK_COUNT];
 			for (int i = 0; i < PLAYER_LINK_COUNT; i++)
@@ -834,22 +824,14 @@ static player_action handle_touch(u32 down, u32 held, u32 up, bool *owned)
 		*owned = touch.target >= 0;
 		return now;
 	}
-	if (control >= DEVICES_CONTROL && control <= VOLUME_UP_CONTROL) {
-		press_state *press = control == DEVICES_CONTROL
-			? &press_devices
-			: &press_volume[control - VOLUME_DOWN_CONTROL];
+	if (control == DEVICES_CONTROL) {
 		if (event == TOUCH_PRESS) {
-			press_begin(press);
+			press_begin(&press_devices);
 		} else if (event == TOUCH_CANCEL) {
-			press_cancel(press);
+			press_cancel(&press_devices);
 		} else {
-			press_end(press);
-			if (control == DEVICES_CONTROL) {
-				queue(PLAYER_ACTION_DEVICES, press);
-			} else {
-				action_value = control == VOLUME_UP_CONTROL ? 1 : -1;
-				now = PLAYER_ACTION_VOLUME;
-			}
+			press_end(&press_devices);
+			queue(PLAYER_ACTION_DEVICES, &press_devices);
 		}
 		*owned = touch.target >= 0;
 		return now;
@@ -1160,8 +1142,7 @@ static void draw_chips(const player_look *look)
 	}
 }
 
-/* Where the music plays, which opens the devices, and the other device's
- * volume buttons: in every phase. */
+/* Where the music plays, which opens the devices: in every phase. */
 static void draw_remote(const player_look *look)
 {
 	ui_rect r = devices_rect();
@@ -1178,14 +1159,6 @@ static void draw_remote(const player_look *look)
 	for (int i = 0; i * 2 < CHEVRON_W; i++)
 		ui_fill((ui_rect){ x + i, cy - 2 + i, CHEVRON_W - 2 * i, 1 },
 		        ink);
-	if (look->remote && look->volume_usable)
-		for (int i = 0; i < 2; i++) {
-			ui_control_look volume = {
-				.pressed = look->volume_pressed[i] };
-			ui_button(player_volume_rect(i ? 1 : -1),
-			          UI_BUTTON_SECONDARY, volume,
-			          i ? &plus_text : &minus_text, NULL);
-		}
 }
 
 /* The tracks that follow, each a row that plays it. */

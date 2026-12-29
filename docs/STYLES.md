@@ -273,7 +273,7 @@ interactivos y las pestañas en reposo llevan relleno `capa` y contorno, sin rel
 
 24 px, contorno, pista `capa_alta`, relleno `clorofila` y tirador `texto` de 18×42. Zona
 táctil de 96 de alto. No hay barra de volumen: se usa el volumen de la consola. Al controlar
-otro dispositivo, su volumen son dos botones (§7.1).
+otro dispositivo, su volumen se cambia con la cruceta o en la barra de botones (§7.1).
 
 ### 5.8 Indicador de carga
 
@@ -400,8 +400,8 @@ Los botones de letra y cola llevan su glifo (X, Y), así que la barra de botones
 
 Los dispositivos no tienen botón: los abre la línea que dice dónde suena (icono de altavoz,
 nombre y galón), sobre el título. Es `texto2` con «Esta Switch» y `clorofila` al controlar otro
-dispositivo, cuando «-» y «+» a la izquierda de la cola cambian además su volumen (cruceta arriba
-y abajo). Sin nada sonando va centrada bajo el mensaje; con una canción fallida, a la izquierda
+dispositivo, cuando la cruceta arriba y abajo cambia además su volumen, si lo permite (con el
+dedo, en «Volumen» de la barra de botones). Sin nada sonando va centrada bajo el mensaje; con una canción fallida, a la izquierda
 de la fila inferior. El glifo de la barra de botones (RS, el stick derecho pulsado) hace lo
 mismo. Abre una página con la lista de filas «Esta Switch» y los dispositivos de Spotify Connect.
 
