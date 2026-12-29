@@ -65,7 +65,10 @@ static inline int tabs_hit(int x, int y)
 {
 	if (!ui_rect_contains(tabs_bar_rect(), x, y))
 		return -1;
-	int tab = x / (SCREEN_BOTTOM_W / TAB_COUNT);
+	/* The end tabs also take the touches on the L and R glyphs. */
+	if (x < TABS_SIDE)
+		return 0;
+	int tab = (x - TABS_SIDE) / tabs_tab_rect(0).w;
 	return tab < TAB_COUNT ? tab : TAB_COUNT - 1;
 }
 

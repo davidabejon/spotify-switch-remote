@@ -640,7 +640,7 @@ static bool handle_touch(u32 down, u32 held, u32 up, settings_event *ev)
 			list_fling_track(&fling, pos.py);
 		if (down & KEY_TOUCH) {
 			list_fling_begin(&fling, pos.py);
-			if (pos.py >= settings_view_top() &&
+			if (pos.px >= 0 && pos.py >= settings_view_top() &&
 			    pos.py < settings_view_bottom() && !tabbar_touching()) {
 				list_drag_begin(&drag, pos.py, *scroll_ref());
 				drag_focus = *focus_ref();

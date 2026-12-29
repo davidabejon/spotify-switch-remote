@@ -219,8 +219,8 @@ static inline ui_rect list_row_at(int index, int scroll)
  * may start. */
 static inline bool list_area_contains_in(list_frame f, int x, int y)
 {
-	(void)x;
-	return y >= f.top && y < SCREEN_H - BAR_H;
+	return x >= 0 && x < SCREEN_BOTTOM_W && y >= f.top &&
+	       y < SCREEN_H - BAR_H;
 }
 
 static inline bool list_area_contains(int x, int y)

@@ -616,7 +616,8 @@ static bool handle_touch(u32 down, u32 held, u32 up)
 			list_fling_track(&fling, pos.py);
 		if (down & KEY_TOUCH) {
 			list_fling_begin(&fling, pos.py);
-			if (pos.py >= dlv_view_top() && pos.py < SCREEN_H - BAR_H &&
+			if (pos.px >= 0 && pos.py >= dlv_view_top() &&
+			    pos.py < SCREEN_H - BAR_H &&
 			    !tabbar_touching())
 				list_drag_begin(&drag, pos.py, scroll);
 		} else if (list_drag_update(&drag, pos.py)) {
