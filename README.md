@@ -1,77 +1,104 @@
-# spotify-switch
+# Spotify Switch
 
-> **DISCLAIMER**
+Unofficial Spotify client for the Nintendo Switch. It plays the music **on the
+console itself**: it is a port of [3DSpotify](https://github.com/davidabejon/3DSpotify)
+to the Switch, not a remote control for another device.
+
+[Español](README_es.md)
+
+> [!WARNING]
+> **Read this before using it**
 >
-> This app is an **unofficial, personal-use homebrew project** and is not affiliated with, endorsed by, or approved by Spotify AB.
->
-> **What this app does NOT do:** it does not play, stream, or decode any audio; it does not extract or bypass DRM-protected content; it does not simulate or replace the official Spotify client; it does not replicate any core Spotify experience. It only reads playback metadata and sends playback-control commands through the official Spotify Web API, exactly as documented.
->[https://developer.spotify.com/documentation/web-api](https://developer.spotify.com/documentation/web-api).
->
+> - This is an independent project, not affiliated with or endorsed by Spotify AB.
+>   It does not use Spotify's official Web API to play: it speaks the protocol of
+>   Spotify's own clients, downloads the encrypted audio and decrypts it. That is
+>   very likely against Spotify's terms of use, and **your account could be
+>   limited or closed**. Use it at your own risk.
+> - It needs a **Premium** account.
+> - Some Premium accounts, apparently the newer ones, are refused the audio key:
+>   sign-in and search work, but every song fails with
+>   `Audio key refused (0x0001)`
+>   ([librespot#1649](https://github.com/librespot-org/librespot/issues/1649)).
 
----
+> [!NOTE]
+> **State of the port:** it builds and reaches the sign-in screen in an emulator.
+> It has not been tried on a real console yet, and neither has playback.
 
-A Nintendo Switch homebrew app that shows your Spotify playback in real time — album art, track info, artist details and album metadata — all from your couch.
+## Requirements
 
-Built with [Plutonium](https://github.com/XorTroll/Plutonium) (SDL2) and the Spotify Web API.
+- A Nintendo Switch able to run homebrew (for example with Atmosphère) and Wi-Fi.
+- A Spotify Premium account.
 
----
+## Installation
 
-## Features
+Copy `spotify-switch.nro` to `/switch/spotify-switch/` on the SD card and open it
+from the Homebrew Menu. Settings and downloads are kept in that folder.
 
-- Real-time playback state (track, artist, album art)
-- Artist panel — photo, genres, followers, popularity
-- Album panel — thumbnail, type, release year, track count, label
-- Play / pause, previous and next controls
-- OAuth 2.0 PKCE login flow via QR code (no credentials stored in plaintext)
-- Auto token refresh in the background
+Releases up to 0.1.x are the old remote-control app, not this client.
+
+## Signing in
+
+On first launch the console shows a code and a QR code. Open
+`spotify.com/pair` on a phone or computer, sign in, enter the code and accept,
+or scan the QR. The credential is saved on the SD card.
+
+## What it does
+
+- **Home:** Liked Songs, your downloads and your recent playlists.
+- **Search:** songs, artists, albums and playlists.
+- **Playing:** controls, seeking, volume, shuffle, repeat, queue and lyrics.
+- **Downloads and offline mode.** Downloads stay encrypted and only play on the
+  console and account that made them.
+- English and Spanish.
 
 ## Controls
 
 | Button | Action |
 |---|---|
-| **L / R** | Switch between Player and Favorites tabs |
-| **ZL / ZR** | Switch between Artist and Queue panels |
-| **A** | Play / Pause |
-| **← / →** | Previous / Next track |
+| **A** | Open, play, pause |
+| **B** | Back |
+| **X** | Song detail; lyrics on the Playing tab |
+| **Y** | Search, queue or shuffle, as the button bar says |
+| **L / R**, **ZL / ZR** | Change tab |
+| **D-pad / left stick** | Move; on the Playing tab, change track and volume |
+| **−** | Change language |
 | **+** | Exit |
 
-## Requirements
+The bar at the bottom shows what each button does on the current screen. In
+handheld mode everything can also be used by touch.
 
-- A Nintendo Switch running a CFW that supports homebrew (e.g. Atmosphere)
-- A Spotify account (Free or Premium)
+## Lyrics
 
-No Spotify developer account needed — the app uses a built-in client ID.
+Lyrics come from [LRCLIB](https://lrclib.net), a third party that is not Spotify.
+With the setting on (the default), the app sends it the title, artist, album and
+length of each track you play. Turn it off in **Settings → Playback → Lyrics**.
 
-## Installation
+## Building
 
-Download the latest `spotify-switch.nro` from the [Releases](../../releases) page, copy it to `/switch/spotify-switch/` on your SD card and launch it via the Homebrew Menu.
-
-## Building from source
-
-If you prefer to compile it yourself:
-
-- [devkitPro](https://devkitpro.org/) with the `switch-dev` group installed
-- Pacman packages: `switch-curl`, `switch-mbedtls`, `switch-sdl2`, `switch-sdl2_image`, `switch-sdl2_ttf`, `switch-sdl2_mixer`
+Install [devkitPro](https://devkitpro.org/) with `switch-dev`, plus the
+`switch-sdl2` and `switch-sdl2_ttf` packages, and Python 3.
 
 ```sh
-git clone --recurse-submodules https://github.com/davidabejon/spotify-switch
-cd spotify-switch
-export DEVKITPRO=/opt/devkitpro
+python tools/fetch_deps.py   # mbedTLS 3.6.7, stb_vorbis, qrcodegen
 make
 ```
 
-## First run
+This writes `spotify-switch.nro` at the root of the repository.
 
-On first launch the app displays a QR code. Scan it with your phone, log in to Spotify and grant permissions. The token is saved to the SD card — subsequent launches skip the login screen.
-
-## Project structure
+## Layout
 
 ```
-source/          C++ source files
-include/         Headers
-libs/Plutonium/  UI framework (git submodule)
+source/           app core: main loop, session, player, queue, audio
+source/platform/  Spotify protocol, network, storage
+source/ui/        screens and widgets
+source/compat/    the parts of libctru and citro2d the code needs, over libnx and SDL2
+source/lang/      English and Spanish strings
+docs/STYLES.md    visual style guide (Spanish)
 ```
 
-## License
+## License and credits
 
-MIT
+- Apache License 2.0, see [LICENSE](LICENSE). Author: David Abejón.
+- Ported from [3DSpotify](https://github.com/davidabejon/3DSpotify), which builds
+  on [SpotiBacan](https://github.com/ohquebacan/spotibacan) by
+  [ohquebacan](https://github.com/ohquebacan). See [NOTICE](NOTICE).

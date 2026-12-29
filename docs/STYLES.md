@@ -1,9 +1,11 @@
 # Guía de estilo de spotify-switch — sistema «Bisagra»
 
-Instrucciones visuales para la interfaz con Plutonium (SDL2) en una sola pantalla. Adapta a
+Instrucciones visuales para la interfaz (SDL2) en una sola pantalla. Adapta a
 Nintendo Switch el sistema «Bisagra» de 3DSpotify.
 
-Describe el aspecto **objetivo**. Lo que el código todavía no cumple está en §11.
+Las medidas de este documento están en **píxeles de 1920×1080**. El código dibuja en
+**unidades** (1 unidad = 3 px, lienzo de 640×360) y sus valores están en
+[`source/ui/theme.h`](../source/ui/theme.h): ante cualquier diferencia manda ese fichero.
 
 ---
 
@@ -16,7 +18,7 @@ Describe el aspecto **objetivo**. Lo que el código todavía no cumple está en 
 3. Toda pulsación, táctil o física, produce una respuesta visual inmediata (§6).
 4. Todo se maneja igual de bien con mando y con los dedos. Con la consola en el dock no hay
    táctil: nada puede depender solo de él.
-5. Usar exclusivamente los tokens de `include/Theme.hpp` (§10). Ningún color ni tamaño suelto
+5. Usar exclusivamente los tokens de `source/ui/theme.h` (§10). Ningún color ni tamaño suelto
    en el código.
 
 ---
@@ -80,10 +82,10 @@ Todas tienen un contraste ≥ 4.5:1. Cualquier otra combinación está prohibida
 
 ### 2.6 Reglas
 
-- Degradado únicamente en el fondo (`fondo_sup` → `fondo_inf`, vertical). Plutonium no dibuja
-  degradados: usar una imagen `romfs:/gfx/fondo.png` de 1920×1080.
-- Sin transparencias ni mezclas alfa. Excepciones: el canal alfa de los PNG (iconos y
-  logotipo) y el velo `tinta` al 70 % detrás del spinner cuando tapa contenido (§5.8).
+- Degradado únicamente en el fondo (`fondo_sup` → `fondo_inf`, vertical).
+- Sin transparencias ni mezclas alfa. Excepciones: el canal alfa de los iconos y el logotipo,
+  el velo tras el spinner de descarga, el de Ajustes y el de la carátula desenfocada tras la
+  letra (`SCRIM_*`, `ABOUT_VEIL_*` y `LYRICS_VEIL_ALPHA` en `theme.h`).
 - No usar `#1DB954` ni `#1ED760`, ni el nombre o el logotipo de Spotify como marca de la app.
 
 ---
@@ -92,29 +94,29 @@ Todas tienen un contraste ≥ 4.5:1. Cualquier otra combinación está prohibida
 
 ### 3.1 Fuente
 
-Fuentes compartidas del sistema (`AddDefaultAllSharedFonts`) para todo.
+Fuentes compartidas del sistema (`plGetSharedFontByType`) para todo.
 
 ### 3.2 Escala
 
-Son los cuatro tamaños que Plutonium carga por defecto: no hace falta añadir ninguno.
+Cuatro escalas, definidas en `theme.h`:
 
-| Token      | Plutonium     | px | Uso                                  |
-|------------|---------------|---:|--------------------------------------|
-| `t_titulo` | `Large`       | 45 | Título de canción, nombre de página  |
-| `t_cabeza` | `MediumLarge` | 37 | Cabecera de panel, nombre en fila    |
-| `t_cuerpo` | `Medium`      | 30 | Texto general, artista, botones      |
-| `t_meta`   | `Small`       | 27 | Metadatos, barra de botones. Mínimo. |
+| Token        | Escala | Uso                                  |
+|--------------|-------:|--------------------------------------|
+| `TXT_TITULO` |   0,75 | Título de canción, nombre de página  |
+| `TXT_CABEZA` |   0,60 | Cabecera de panel, nombre en fila    |
+| `TXT_CUERPO` |   0,50 | Texto general, artista, botones      |
+| `TXT_META`   |   0,45 | Metadatos, barra de botones. Mínimo. |
 
 ### 3.3 Reglas
 
-- No usar tamaños por debajo de `t_meta`.
-- Una línea por dato. En listas, recortar con `...` midiendo con `GetTextWidth`. En la ficha
-  (§7.1), el texto que no cabe rueda (`SetClampWidth`) en vez de recortarse.
+- No usar tamaños por debajo de `TXT_META`.
+- Una línea por dato. En listas, recortar con `...` (`text_fit.h`). En la ficha
+  (§7.1), el texto que no cabe rueda en vez de recortarse.
 - Mayúscula solo al inicio de frase.
 - Alinear a la izquierda en listas y metadatos; centrar en la ficha y en pantallas de un único
   mensaje.
-- Todo texto visible sale de `lang::get(...)`, presente en `es.json` y `gb.json`, **con
-  tildes y eñes**. Excepción: la selección de idioma (§7.6), que es bilingüe.
+- Todo texto visible sale de `tr(STR_...)`, presente en `lang_es.c` y `lang_en.c`, **con
+  tildes y eñes**.
 
 ---
 
@@ -129,27 +131,19 @@ Es la medida de la 3DS multiplicada por 3.
 ### 4.2 Zonas
 
 ```
- ┌────────────────────────────────────────────────────────────────┐
- │ [L]  [ Reproductor ]     [ Usuario ]       [ Ajustes ]     [R] │ 0..96   pestañas
- │                                                                │
- │   FICHA (informa)             PANEL (interacción)              │
- │   x 48..816                   x 864..1872                      │ 96..1008 contenido
- │                                                                │
- │                                                                │
- │────────────────────────────────────────────────────────────────│
- │ [A] Pausa  [ZL][ZR] Panel                Dispositivo  [+] Salir│ 1008..1080 botones
- └────────────────────────────────────────────────────────────────┘
+ ┌──────────────────────────────────────────────────────────────┐
+ │ L  [ Inicio ] [ Búsqueda ] [ Reproducción ] [ Ajustes ]  R  │ 0..96     pestañas
+ │                                                              │
+ │   FICHA (informa)          PANEL (interacción)               │
+ │   x 48..816                x 864..1872                       │ 132..972  contenido
+ │                                                              │
+ │──────────────────────────────────────────────────────────────│
+ │ [A] ...  [B] ...  [+] Salir           hora · Wi-Fi · batería │ 1008..1080 botones
+ └──────────────────────────────────────────────────────────────┘
 ```
 
-| Zona     | x         | y          |
-|----------|-----------|------------|
-| Pestañas | 0..1920   | 0..96      |
-| Ficha    | 48..816   | 132..972   |
-| Panel    | 864..1872 | 132..984   |
-| Botones  | 0..1920   | 1008..1080 |
-
-- Las dos columnas son fijas en todas las pestañas. No hay mini reproductor: lo que suena se
-  ve en la ficha de «Reproductor».
+- Las dos columnas son fijas en todas las pestañas. La ficha muestra el logotipo, lo que
+  suena o la ficha de lo que está en foco.
 - La columna izquierda nunca tiene controles.
 
 ### 4.3 Espaciado (unidad 12 px)
@@ -188,7 +182,7 @@ Orden de dibujo de cualquier botón o panel elevado, todo con rectángulos relle
 4. Banda superior, color claro de la variante.
 5. Banda inferior, color oscuro de la variante.
 
-Implementarla una sola vez, como `Element` propio, y usarla en todas partes. Los paneles no
+Implementarla una sola vez (`draw.h`) y usarla en todas partes. Los paneles no
 interactivos y las pestañas en reposo llevan relleno `capa` y contorno, sin relieve ni sombra.
 
 ### 5.2 Botón
@@ -199,7 +193,7 @@ interactivos y las pestañas en reposo llevan relleno `capa` y contorno, sin rel
 | Secundario | `capa_alta` | `capa_luz`  | `sombra`     | `texto`       |
 | Peligro    | `coral`     | `coral_luz` | `coral_osc`  | `tinta`       |
 
-- Alto 96, padding horizontal 36, texto `t_cuerpo`.
+- Alto 96, padding horizontal 36, texto `TXT_CUERPO`.
 - Controles de reproducción: cuadrados. Reproducir/pausa primario de 144; anterior y
   siguiente secundarios de 120; separados `e4`.
 - Máximo un botón primario a la vista.
@@ -208,8 +202,8 @@ interactivos y las pestañas en reposo llevan relleno `capa` y contorno, sin rel
 
 ```
  ┌──────────────────────────────────────────────────┐ 105 px
- │ ┌────┐ Título de la canción...                   │ t_cabeza · texto
- │ │ 81 │ Artista                                   │ t_cuerpo · texto_2
+ │ ┌────┐ Título de la canción...                   │ TXT_CABEZA · texto
+ │ │ 81 │ Artista                                   │ TXT_CUERPO · texto_2
  │ └────┘                                           │
  └──────────────────────────────────────────────────┘
    12 px  miniatura 81×81, texto a e2 de ella
@@ -226,12 +220,12 @@ interactivos y las pestañas en reposo llevan relleno `capa` y contorno, sin rel
 ### 5.4 Fila de ajuste
 
 - 96 px de alto, a lo ancho del panel. Estados como la fila de lista.
-- Etiqueta en `t_cuerpo` · `texto` a `e2` del borde izquierdo; nunca se recorta. A la derecha,
+- Etiqueta en `TXT_CUERPO` · `texto` a `e2` del borde izquierdo; nunca se recorta. A la derecha,
   lo que dice el tipo:
 
   | Tipo     | Derecha                            | A / toque                 |
   |----------|------------------------------------|---------------------------|
-  | elección | `◀ valor ▶` en `t_cuerpo` · `texto_2` | pasa al valor siguiente |
+  | elección | `◀ valor ▶` en `TXT_CUERPO` · `texto_2` | pasa al valor siguiente |
   | acción   | nada                               | la ejecuta                |
   | peligro  | nada; fila con la variante de peligro (§5.2) | pide confirmación |
 
@@ -242,31 +236,26 @@ interactivos y las pestañas en reposo llevan relleno `capa` y contorno, sin rel
 ### 5.5 Barra de pestañas
 
 - Franja de 96 px arriba, a todo el ancho.
-- Tres pestañas de 576×96 (x 96..1824): Reproductor, Usuario y Ajustes. Icono de 48 px y
-  etiqueta `t_cuerpo`, centrados juntos.
+- Cuatro pestañas: Inicio, Búsqueda, Reproducción y Ajustes, con icono y etiqueta.
 - A los extremos, los glifos L y R (§5.6).
 - Reposo: `capa` con contorno, contenido `texto`. Activa: relleno `clorofila`, banda inferior
   `musgo`, contenido `tinta`. Pulsada: relleno `musgo`, contenido `tinta`.
-- L/R cambian a la pestaña anterior o siguiente, **sin dar la vuelta**.
-
-El selector Artista / Cola del panel usa los mismos estados: dos segmentos de 498×96, con ZL y
-ZR como atajos.
+- L/R (o ZL/ZR) cambian a la pestaña anterior o siguiente, **sin dar la vuelta**.
 
 ### 5.6 Barra de botones
 
 - Franja de 72 px abajo: panel `capa` con línea superior `tinta`.
-- Cada acción: glifo + etiqueta `t_meta` · `texto_2`, separadas `e4`.
+- Cada acción: glifo + etiqueta `TXT_META` · `texto_2`, separadas `e4`.
 - Glifo: rectángulo de 42 px de alto, relleno `texto_2`, contorno `tinta`, letra o signo en
   `tinta`. Es neutro porque los botones de Switch no tienen color.
-- A la izquierda, las acciones de la vista (cuatro como mucho). A la derecha, el nombre del
-  dispositivo que reproduce (`t_meta` · `texto_2`) y `[+] Salir`. Los mensajes de estado y de
-  sesión ocupan el sitio del nombre del dispositivo.
+- A la izquierda (1440 px), las acciones de la vista. A la derecha, el estado: hora, Wi-Fi,
+  batería y temporizador.
 - **Entrada táctil:** tras un toque se ocultan todos los glifos de botón (también L, R, ZL y
   ZR); vuelven al usar el mando. Las etiquetas y el layout no se mueven.
 
 ### 5.7 Barras de progreso y volumen
 
-Aún no existen en la app. Cuando se añadan: 24 px (volumen 18), contorno, pista `capa_alta`,
+24 px (volumen 18), contorno, pista `capa_alta`,
 relleno `clorofila`; la de progreso, con tirador `texto` de 18×42. Zona táctil de 96 de alto.
 
 ### 5.8 Indicador de carga
@@ -280,9 +269,9 @@ relleno `clorofila`; la de progreso, con tirador `texto` de 18×42. Zona táctil
 ### 5.9 Aviso y burbuja
 
 - **Aviso** (permanece): superficie en relieve `coral` (error) o `ambar` (recuperable), icono
-  48, título `t_cabeza`, explicación `t_cuerpo`, todo en `tinta`.
+  48, título `TXT_CABEZA`, explicación `TXT_CUERPO`, todo en `tinta`.
 - **Burbuja** (pasajera): superficie en relieve `capa_alta`, centrada en el panel, a `e2`
-  sobre la barra de botones; texto `t_cuerpo` · `texto`. Aparece y desaparece sin transición,
+  sobre la barra de botones; texto `TXT_CUERPO` · `texto`. Aparece y desaparece sin transición,
   visible 60 frames (120 si pide confirmación). Una nueva sustituye a la anterior.
 
 ### 5.10 Código QR
@@ -367,71 +356,16 @@ salto no aceptan otra pulsación hasta que llega la pista nueva.
 
 Todas usan el fondo común en degradado.
 
-### 7.1 La ficha (columna izquierda)
+| Pantalla | Ficha (izquierda) | Panel (derecha) |
+|---|---|---|
+| Inicio | Logotipo, o ficha de lo que suena o está en foco | Accesos: me gusta, descargas, listas recientes |
+| Búsqueda | Ficha del resultado en foco | Tipos de resultado, filas y búsquedas recientes |
+| Detalle | Carátula o foto y datos | Lista de canciones o álbumes |
+| Reproducción | Carátula grande (768 px), título y artista; o la letra | Progreso, controles, volumen y cola |
+| Ajustes | Página y descripción de la fila en foco | Filas de ajuste (§5.4) |
+| Inicio de sesión | Pasos y código (sin pestañas) | QR (§5.10), o aviso y botones si falla |
 
-```
-        ┌──────────────────┐  y 132
-        │                  │
-        │  carátula 576    │  x 144..720
-        │                  │
-        └──────────────────┘  y 708
-           Título canción     t_titulo · texto
-              Artista         t_cuerpo · texto_2
-               Álbum          t_meta · texto_2
-```
-
-- Carátula con contorno y sombra dura de 9 px.
-- Sin imagen: cuadrado `capa_alta` con el icono de nota.
-- Textos centrados, ancho máximo 768; desde y 732, separados `e1`.
-- Sin nada en reproducción: la carátula de sustitución y «No hay reproducción activa».
-
-### 7.2 Reproductor
-
-```
- FICHA                         PANEL
- ┌──────────────┐              [▓ Artista ▓][   Cola   ]   y 132..228
- │              │              ┌──────────────────────┐
- │   carátula   │              │ contenido            │    y 240..813
- │              │              └──────────────────────┘
- └──────────────┘
-  Título / Artista                  [◀◀] [ ▶ ] [▶▶]        y 840..984
-```
-
-- Controles centrados en x 1368. Foco inicial en reproducir/pausa.
-- **Cola:** 5 filas de §5.3; la primera es la que suena.
-- **Artista:** foto 240×240 y, a su derecha, nombre (`t_titulo`), géneros (`t_cuerpo`),
-  seguidores y popularidad (`t_meta`). Debajo, una regla `capa_luz`, la etiqueta «Álbum» y su
-  portada de 150×150 con nombre, tipo y año, y número de pistas.
-- Sin nada en reproducción, el panel queda vacío.
-
-### 7.3 Usuario
-
-- Ficha: avatar 576×576 y, debajo, el nombre (`t_titulo`).
-- Panel: un panel no interactivo `capa` con una línea por dato (correo, plan, país,
-  seguidores): etiqueta `t_meta` · `clorofila`, valor `t_cuerpo` · `texto`.
-
-### 7.4 Ajustes
-
-- Ficha: panel `capa` con el nombre de la página (`t_titulo`), una regla, y el nombre y la
-  descripción de la fila en foco. Al pie, versión, autor y atribución de iconos (`t_meta`).
-- Panel: filas de ajuste (§5.4). Idioma (elección) y, al final, Cerrar sesión (peligro).
-
-### 7.5 Inicio de sesión
-
-- Sin pestañas. Barra de botones: `[B] Volver` y `[+] Salir`.
-- Izquierda: nombre de la app (`t_titulo` · `texto`), los pasos (`t_cuerpo` · `texto`), la
-  URL (`t_meta` · `lima` sobre un panel `capa`) y el estado de la autorización.
-- Derecha: el QR (§5.10) centrado y, debajo, «Escanea con la cámara del móvil».
-- Error: aviso `coral` (§5.9) en lugar del estado.
-- Sin Wi-Fi: aviso `ambar` centrado.
-
-### 7.6 Selección de idioma
-
-- Mensaje único centrado: «Selecciona idioma» (`t_titulo`) y «Select language» (`t_cuerpo` ·
-  `texto_2`).
-- Dos botones secundarios de 420×144 separados `e4`, cada uno con nombre y bandera. El que
-  tiene el foco lleva el borde `lima`; no cambia de relleno.
-- Izquierda/derecha mueven, A confirma, tocar un botón lo elige.
+Las descargas, la cola y las actualizaciones siguen el mismo reparto.
 
 ---
 
@@ -439,89 +373,27 @@ Todas usan el fondo común en degradado.
 
 - Duraciones en frames a 60 Hz.
 - Cambios de estado en un solo frame, sin interpolación ni fundidos.
-- Animaciones en bucle: solo el indicador de carga y el texto que rueda.
-- Las barras de la pista que suena no se mueven.
+- Animaciones en bucle: el indicador de carga, el texto que rueda y la letra sincronizada.
+- Solo se dibuja un fotograma cuando algo cambia.
 
 ---
 
 ## 9. Rendimiento
 
 - Ninguna petición de red en el hilo principal: todo pasa por el trabajador.
-- No crear texturas ni elementos en cada frame: se crean al construir el layout.
-- Llamar a `SetText`, `SetColor` y `SetImage` solo cuando cambia el contenido.
-- Tras `SetImage`, volver a fijar ancho y alto.
+- No crear texturas en cada frame.
+- Sin cambios en pantalla no se dibuja: se espera al siguiente frame.
 
 ---
 
-## 10. Implementación: `include/Theme.hpp`
+## 10. Implementación
 
-Un único fichero con los tokens; sustituye a las constantes `CLR_*` repetidas en cada `.cpp`.
-Las posiciones de cada vista siguen en `LayoutConstants.hpp`, construidas con estos valores.
-
-```cpp
-#pragma once
-#include <pu/Plutonium>
-
-namespace theme {
-
-constexpr pu::ui::Color Rgb(u8 r, u8 g, u8 b) { return { r, g, b, 255 }; }
-
-// Fondo y superficies
-constexpr auto FondoSup = Rgb(0x1A, 0x70, 0x49);
-constexpr auto FondoInf = Rgb(0x13, 0x60, 0x40);
-constexpr auto Capa     = Rgb(0x0C, 0x3F, 0x28);
-constexpr auto CapaAlta = Rgb(0x17, 0x60, 0x3E);
-constexpr auto CapaLuz  = Rgb(0x23, 0x7A, 0x52);
-constexpr auto Sombra   = Rgb(0x08, 0x30, 0x1E);
-
-// Acento
-constexpr auto Clorofila = Rgb(0x2E, 0xE8, 0x7A);
-constexpr auto Menta     = Rgb(0x8C, 0xF5, 0xB5);
-constexpr auto Musgo     = Rgb(0x1B, 0xB8, 0x5C);
-constexpr auto Lima      = Rgb(0xC6, 0xF5, 0x42);
-constexpr auto Tinta     = Rgb(0x04, 0x14, 0x0B);
-
-// Texto
-constexpr auto Texto    = Rgb(0xFF, 0xFF, 0xFF);
-constexpr auto Texto2   = Rgb(0xC4, 0xEE, 0xD6);
-constexpr auto TextoOff = Rgb(0x92, 0xC3, 0xA8);
-
-// Estado
-constexpr auto Coral    = Rgb(0xFF, 0x7A, 0x66);
-constexpr auto CoralLuz = Rgb(0xFF, 0xB0, 0xA3);
-constexpr auto CoralOsc = Rgb(0xD8, 0x54, 0x43);
-constexpr auto Ambar    = Rgb(0xFF, 0xD2, 0x5C);
-constexpr auto AmbarLuz = Rgb(0xFF, 0xE7, 0x9E);
-constexpr auto AmbarOsc = Rgb(0xC9, 0x9A, 0x1F);
-
-// Espaciado y forma (px a 1920×1080)
-constexpr s32 E1 = 12, E2 = 24, E3 = 36, E4 = 48, E6 = 72;
-constexpr s32 OutlineW = 3, BevelW = 6, ShadowOff = 6, ArtShadowOff = 9;
-constexpr s32 PressShift = 6, FocusW = 6, FocusGap = 3;
-constexpr s32 TouchMin = 96, TabH = 96, BarH = 72, RowH = 105, ThumbSize = 81;
-constexpr s32 BtnPlay = 144, BtnSkip = 120, GlyphH = 42, ArtSize = 576;
-
-// Movimiento (frames a 60 Hz)
-constexpr int AnimPressMin = 6, AnimEdge = 6, EdgeShift = 9;
-constexpr int LoaderStep = 6, BubbleShow = 60, BubbleConfirm = 120;
-
-} // namespace theme
-```
+Los tokens (color, espaciado, tamaños y duraciones) viven en
+[`source/ui/theme.h`](../source/ui/theme.h). Las formas base están en `draw.h` y el dibujo
+sobre SDL2 en `source/compat/c2d.c`.
 
 ---
 
-## 11. Pendiente en el código actual
+## 11. Defectos conocidos
 
-| Hoy | Según esta guía |
-|-----|-----------------|
-| Fondo gris `#121212`, acento `#1DB954` | Paleta de §2 |
-| `romfs/spotify.png` como logotipo | Logotipo propio (§2.6) |
-| Barra lateral de 250 px | Pestañas arriba (§5.5) |
-| Panel derecho de 655 px | Columnas de §4.2 |
-| Botones circulares y esquinas redondeadas | Cuadrados en relieve (§5.1, §5.2) |
-| Barras de audio animadas | Barras quietas (§5.3) |
-| `loading.png` girando | Anillo de bloques (§5.8) |
-| Idioma con botón «Guardar»; cerrar sesión sin confirmar | §5.4 |
-| Las pestañas y el foco dan la vuelta | Sin vuelta (§5.5, §6.6) |
-| El toque actúa aunque el dedo salga del control | §6.4 |
-| Cadenas sin tildes | §3.3 |
+- La «j» de la fuente del sistema se dibuja sin su gancho, con un hueco delante.

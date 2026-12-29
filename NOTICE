@@ -1,32 +1,22 @@
-3DSpotify
+Spotify Switch
 
-3DSpotify is an unofficial, independent project. It is not affiliated with,
+Spotify Switch is an unofficial, independent project. It is not affiliated with,
 endorsed by, sponsored by or in any way associated with Spotify AB or any of
 its subsidiaries. Spotify is a trademark of Spotify AB; it is used here only
 to describe the service this client connects to.
 
-This project includes code from SpotiBacan
+It is a port of 3DSpotify (https://github.com/davidabejon/3DSpotify) to the
+Nintendo Switch, under the Apache License 2.0.
+
+Through 3DSpotify, this project includes code from SpotiBacan
 (https://github.com/ohquebacan/spotibacan) by ohquebacan
-(https://github.com/ohquebacan). The following parts of this repository
-originate from that project and have been modified for 3DSpotify:
+(https://github.com/ohquebacan). Code under source/platform/ originates from
+that project and has been modified, first for 3DSpotify and then for this port.
+All credit for the original work goes to ohquebacan.
 
-  - source/platform3ds/
-  - source/probe_ap/
-  - source/probe_audio/
-  - source/probe_meta/
-  - source/probe_pair/
-  - source/probe_play/
-  - source/probe_tls/
-  - source/build.py
-
-All credit for the original work in those files goes to ohquebacan.
-
-This project includes the QR Code generator library (C), version 1.8.0,
-by Project Nayuki (https://github.com/nayuki/QR-Code-generator), used to draw
-the pairing QR code. It is distributed under the MIT License, whose text is
-kept at the top of each file:
-
-  - source/deps/qrcodegen.c
-  - source/deps/qrcodegen.h
+This project uses the QR Code generator library (C), version 1.8.0, by Project
+Nayuki (https://github.com/nayuki/QR-Code-generator), distributed under the MIT
+License, whose text is kept at the top of each file. tools/fetch_deps.py
+downloads it, together with Mbed TLS and stb_vorbis.
 
 Copyright (c) Project Nayuki.
