@@ -1208,8 +1208,10 @@ static void draw_header(const detail_look *look)
 {
 	bool two = look->dl.layout == DL_HEAD_TWO;
 	int scroll = look->list.scroll;
-	if (list_lead_button_rect(scroll).y + TOUCH_MIN <= TAB_H)
+	if (list_lead_button_rect(scroll).y + TOUCH_MIN <= list_top())
 		return;
+	ui_rect clip = list_clip_rect(list_frame_led());
+	gfx_clip(clip.x, clip.y, clip.w, clip.h);
 	for (int i = 0; i < (two ? HEADER_RANDOM : 1); i++) {
 		C2D_Image icon = icon_image(i == HEADER_RIGHT ? ICON_DELETE
 		                                              : download_icon(look));
@@ -1232,6 +1234,7 @@ static void draw_header(const detail_look *look)
 		ui_icon_button(detail_header_rect(HEADER_RANDOM, two, true, scroll),
 		               UI_BUTTON_SECONDARY, button, &icon);
 	}
+	gfx_unclip();
 }
 
 static ui_hint hint(int glyph, const C2D_Text *label, const detail_look *look)

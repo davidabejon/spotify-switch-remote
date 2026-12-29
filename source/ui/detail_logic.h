@@ -45,7 +45,7 @@ static inline bool detail_wants_more(int first, int selected, int visible,
 
 static inline ui_rect detail_button_rect(int button)
 {
-	ui_rect r = { SP_2, TAB_H + SP_3 + button * (TOUCH_MIN + SP_3),
+	ui_rect r = { SP_2, FICHA_TOP + button * (TOUCH_MIN + SP_3),
 	              SCREEN_BOTTOM_W - 2 * SP_2, TOUCH_MIN };
 	return r;
 }
@@ -138,7 +138,7 @@ static inline detail_header_slot detail_header_hit(int x, int y, bool two,
                                                    bool random, int scroll,
                                                    const bool enabled[HEADER_SLOTS])
 {
-	if (y < TAB_H || y >= SCREEN_H - BAR_H)
+	if (y < list_top() || y >= list_area_bottom(list_frame_led()))
 		return HEADER_NONE;
 	for (int i = 0; i < HEADER_SLOTS; i++) {
 		if ((i == HEADER_RIGHT && !two) || (i == HEADER_RANDOM && !random) ||

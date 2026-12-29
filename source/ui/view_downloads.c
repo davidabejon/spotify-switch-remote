@@ -617,7 +617,7 @@ static bool handle_touch(u32 down, u32 held, u32 up)
 		if (down & KEY_TOUCH) {
 			list_fling_begin(&fling, pos.py);
 			if (pos.px >= 0 && pos.py >= dlv_view_top() &&
-			    pos.py < SCREEN_H - BAR_H &&
+			    pos.py < dlv_view_top() + dlv_view_h() &&
 			    !tabbar_touching())
 				list_drag_begin(&drag, pos.py, scroll);
 		} else if (list_drag_update(&drag, pos.py)) {
@@ -876,6 +876,7 @@ void view_downloads_draw_bottom(void)
 	} else {
 		int from, to;
 		dlv_visible(&list, look.scroll, &from, &to);
+		gfx_clip(0, dlv_view_top(), SCREEN_BOTTOM_W, dlv_view_h());
 		for (int i = from; i <= to; i++)
 			if (i != look.focus)
 				draw_entry(i, &look);
@@ -886,6 +887,7 @@ void view_downloads_draw_bottom(void)
 			ui_fill(dlv_scroll_track(), COL_CAPA);
 			ui_fill(dlv_scroll_thumb(&list, look.scroll), COL_CLOROFILA);
 		}
+		gfx_unclip();
 	}
 	/* The bar after the rows: dragged rows slide under it, and under the
 	 * tab bar, drawn by the caller. */

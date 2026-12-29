@@ -82,10 +82,11 @@ static inline void list_range(int first, int count, int visible, int *from,
 	*to = first + visible < count ? first + visible : count;
 }
 
-/* Where the list area starts: under the tab bar. */
+/* Where the list area starts: SP_1 over the first row, which is level
+ * with the covers' top (FICHA_TOP), as every screen's content. */
 static inline int list_top(void)
 {
-	return TAB_H;
+	return FICHA_TOP - SP_1;
 }
 
 /* The area a list lives in: from `top` to the button bar, `rows` whole
@@ -109,14 +110,36 @@ typedef struct {
 
 static inline list_frame list_frame_full(void)
 {
-	list_frame f = { TAB_H, RESULTS_PER_PAGE, 0, 0, 0 };
+	list_frame f = { list_top(), RESULTS_PER_PAGE, 0, 0, 0 };
 	return f;
 }
 
 static inline list_frame list_frame_led(void)
 {
-	list_frame f = { TAB_H, RESULTS_PER_PAGE, 1, 0, 0 };
+	list_frame f = { list_top(), RESULTS_PER_PAGE, 1, 0, 0 };
 	return f;
+}
+
+/* The results: the strip of kinds (5.17) over the rows. */
+static inline list_frame list_frame_results(void)
+{
+	list_frame f = { FICHA_TOP + RESULTS_STRIP_H, 6, 0, 0, 0 };
+	return f;
+}
+
+/* Where the rows end: whole rows only, clear of the button bar. */
+static inline int list_area_bottom(list_frame f)
+{
+	return f.top + SP_1 + f.rows * LIST_PITCH;
+}
+
+/* What the rows are clipped to: their area, with room at the sides for the
+ * focus border and the shadow. */
+static inline ui_rect list_clip_rect(list_frame f)
+{
+	ui_rect r = { -f.grow, f.top, SCREEN_BOTTOM_W + f.grow,
+	              list_area_bottom(f) - f.top };
+	return r;
 }
 
 /* The buttons of a led list: as wide as a row and TOUCH_MIN tall, SP_1
@@ -124,7 +147,7 @@ static inline list_frame list_frame_led(void)
  * `scroll` px with the rows. */
 static inline ui_rect list_lead_button_rect(int scroll)
 {
-	ui_rect r = { SP_2, TAB_H + SP_1 + SP_1 - scroll,
+	ui_rect r = { SP_2, list_top() + SP_1 - scroll,
 	              SCREEN_BOTTOM_W - 2 * SP_2, TOUCH_MIN };
 	return r;
 }
@@ -134,11 +157,11 @@ static inline ui_rect list_lead_button_rect(int scroll)
  * reaches LIST_QUEUE_GROW left of the panel. All in panel coordinates, so
  * the left column's are negative. */
 #define LIST_QUEUE_PANEL_X 288
-#define LIST_QUEUE_GROW 64
+#define LIST_QUEUE_GROW 40
 
 static inline list_frame list_queue_frame(void)
 {
-	list_frame f = { FICHA_TOP + SP_4, 7, 0, 0, LIST_QUEUE_GROW };
+	list_frame f = { FICHA_TOP + SP_4, 6, 0, 0, LIST_QUEUE_GROW };
 	return f;
 }
 
@@ -153,8 +176,9 @@ static inline ui_rect list_queue_header_rect(void)
 /* The back button, under the cover, left of what is queued. */
 static inline ui_rect list_queue_back_rect(void)
 {
-	ui_rect r = { SP_4 - LIST_QUEUE_PANEL_X, SCREEN_H - BAR_H - SP_2 - TOUCH_MIN,
-	              TOUCH_MIN, TOUCH_MIN };
+	/* Under the cover, centred in the ficha's column. */
+	ui_rect r = { SP_4 + (SCREEN_TOP_W - ART_SIZE) / 2 - LIST_QUEUE_PANEL_X,
+	              FICHA_BOTTOM - TOUCH_MIN, TOUCH_MIN, TOUCH_MIN };
 	return r;
 }
 
@@ -221,7 +245,7 @@ static inline ui_rect list_row_at(int index, int scroll)
 static inline bool list_area_contains_in(list_frame f, int x, int y)
 {
 	return x >= -f.grow && x < SCREEN_BOTTOM_W && y >= f.top &&
-	       y < SCREEN_H - BAR_H;
+	       y < list_area_bottom(f);
 }
 
 static inline bool list_area_contains(int x, int y)
@@ -234,7 +258,7 @@ static inline bool list_area_contains(int x, int y)
 static inline int list_hit_row_in(list_frame f, int x, int y, int scroll,
                                   int count)
 {
-	if (y < f.top || y >= SCREEN_H - BAR_H)
+	if (y < f.top || y >= list_area_bottom(f))
 		return -1;
 	int offset = y - list_row_rect_in(f, 0).y + scroll;
 	if (offset < 0)
@@ -272,7 +296,7 @@ static inline void list_full_rows_in(list_frame f, int scroll, int count,
                                      int *from, int *to)
 {
 	int top = f.top;
-	int bottom = SCREEN_H - BAR_H;
+	int bottom = list_area_bottom(f);
 	int r0 = list_row_rect_in(f, 0).y;
 	/* Row i is whole when r0 + i*P - scroll >= top and its bottom edge
 	 * stays above `bottom`. */
@@ -479,8 +503,8 @@ static inline int list_fling_step(list_fling *f)
  * the visible part of the list. */
 static inline ui_rect list_scroll_track_in(list_frame f)
 {
-	ui_rect r = { SCREEN_BOTTOM_W - SCROLL_W, f.top, SCROLL_W,
-	              SCREEN_H - f.top - BAR_H };
+	ui_rect r = { SCREEN_BOTTOM_W - SCROLL_W, f.top + SP_1, SCROLL_W,
+	              list_area_bottom(f) - f.top - SP_1 };
 	return r;
 }
 
@@ -571,7 +595,7 @@ static inline ui_rect list_bubble_rect(float content_width)
 	if (w > SCREEN_BOTTOM_W - 2 * SP_2)
 		w = SCREEN_BOTTOM_W - 2 * SP_2;
 	ui_rect r = { (SCREEN_BOTTOM_W - w) / 2,
-	              SCREEN_H - BAR_H - SP_2 - BUBBLE_H, w, BUBBLE_H };
+	              FICHA_BOTTOM - BUBBLE_H, w, BUBBLE_H };
 	return r;
 }
 

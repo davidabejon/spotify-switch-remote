@@ -29,20 +29,20 @@
 /* The recent ones: six rows under the label. */
 static inline grid_geom home_six_geom(void)
 {
-	grid_geom g = { 2, TAB_H + SP_1 + SP_4 + SP_1, 6 };
+	grid_geom g = { 2, FICHA_TOP + SP_4 + SP_1, 6 };
 	return g;
 }
 
 /* "Show more": eight rows filling the space between the bars. */
 static inline grid_geom home_more_geom(void)
 {
-	grid_geom g = { 2, TAB_H + SP_1, 8 };
+	grid_geom g = { 2, FICHA_TOP, 7 };
 	return g;
 }
 
 static inline ui_rect home_label_rect(void)
 {
-	ui_rect r = { SP_2, TAB_H + SP_1, SCREEN_BOTTOM_W - 2 * SP_2, SP_4 };
+	ui_rect r = { SP_2, FICHA_TOP, SCREEN_BOTTOM_W - 2 * SP_2, SP_4 };
 	return r;
 }
 

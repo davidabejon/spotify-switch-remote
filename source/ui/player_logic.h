@@ -4,12 +4,12 @@
  * Unlike the other tabs, which keep to the panel, this one is laid out on
  * the whole canvas (640 x 360), so its rects are in canvas coordinates:
  *   tabs        0..32    the tab bar (tabs_logic.h)
- *   cover      44..244   at the left (now_layout.h), drawn with the ficha
- *   up next    44..140   right of it: the next UPNEXT_ROWS tracks
- *   title     180..212   right of the cover, a link
- *   artist    212..244   and album, links, level with the cover's bottom
- *   progress  246..278   elapsed, the bar, duration, across the canvas
- *   transport 280..328   download; shuffle, previous, play, next, repeat,
+ *   cover      44..236   where every screen has it, drawn with the ficha
+ *   up next    44..138   right of it: the next UPNEXT_ROWS tracks
+ *   title     172..204   right of the cover, a link
+ *   artist    204..236   and album, links, level with the cover's bottom
+ *   progress  238..270   elapsed, the bar, duration, across the canvas
+ *   transport 276..324   download; shuffle, previous, play, next, repeat,
  *                        centred; lyrics and queue
  *   hints     336..360   button bar
  *
@@ -65,9 +65,11 @@ static inline bool player_failure_skips(bool online, int fails_in_a_row)
 /* --- Layout of the Playing tab --------------------------------------- */
 
 /* The canvas's margins, and the column right of the cover. */
-#define PLAYER_LEFT SP_4
-#define PLAYER_RIGHT (CANVAS_W - SP_4)
-#define PLAYER_COL_X (PLAYER_LEFT + ART_BIG + SP_4)
+#define PLAYER_LEFT (SP_4 + SP_2)
+#define PLAYER_RIGHT (CANVAS_W - SP_4 - SP_2)
+/* The cover's right edge on the canvas: centred in the ficha's column. */
+#define PLAYER_COVER_RIGHT (SP_4 + (SCREEN_TOP_W + ART_BIG) / 2)
+#define PLAYER_COL_X (PLAYER_COVER_RIGHT + SP_4)
 #define PLAYER_COL_W (PLAYER_RIGHT - PLAYER_COL_X)
 
 /* The tracks shown under "Up next". */
@@ -104,7 +106,7 @@ static inline bool player_links_enabled(player_phase phase)
 #define PLAYER_LYRICS_W 64
 
 /* The top of the transport row, and its centre. */
-#define PLAYER_CONTROLS_TOP (SCREEN_H - BAR_H - SP_2 - BTN_PLAY)
+#define PLAYER_CONTROLS_TOP (FICHA_BOTTOM - BTN_PLAY)
 #define PLAYER_CONTROLS_CY (PLAYER_CONTROLS_TOP + BTN_PLAY / 2)
 
 /* `artist_w`: the artist's text, which the album follows: it takes the
@@ -177,8 +179,8 @@ static inline player_link player_link_hit(int x, int y, int artist_w,
 static inline ui_rect player_control_rect(int control)
 {
 	int play_x = (CANVAS_W - BTN_PLAY) / 2;
-	int prev_x = play_x - SP_3 - BTN_SKIP;
-	int next_x = play_x + BTN_PLAY + SP_3;
+	int prev_x = play_x - SP_2 - BTN_SKIP;
+	int next_x = play_x + BTN_PLAY + SP_2;
 	int skip_y = PLAYER_CONTROLS_CY - BTN_SKIP / 2;
 	int mode_y = PLAYER_CONTROLS_CY - TOUCH_MIN / 2;
 	ui_rect r;
@@ -190,11 +192,11 @@ static inline ui_rect player_control_rect(int control)
 		r = (ui_rect){ next_x, skip_y, BTN_SKIP, BTN_SKIP };
 		break;
 	case PLAYER_CONTROL_SHUFFLE:
-		r = (ui_rect){ prev_x - SP_3 - TOUCH_MIN, mode_y, TOUCH_MIN,
+		r = (ui_rect){ prev_x - SP_2 - TOUCH_MIN, mode_y, TOUCH_MIN,
 		               TOUCH_MIN };
 		break;
 	case PLAYER_CONTROL_REPEAT:
-		r = (ui_rect){ next_x + BTN_SKIP + SP_3, mode_y, TOUCH_MIN,
+		r = (ui_rect){ next_x + BTN_SKIP + SP_2, mode_y, TOUCH_MIN,
 		               TOUCH_MIN };
 		break;
 	default:

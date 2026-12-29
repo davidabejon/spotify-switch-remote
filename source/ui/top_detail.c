@@ -372,9 +372,15 @@ static float measure_meta(const char *string, void *ctx)
 static void parse_bio(const char *bio)
 {
 	static char wrapped[ARTIST_BIO_LINES][TEXT_WRAP_LINE_MAX];
-	bio_count = text_wrap(bio, (float)now_text_w(),
-	                      ARTIST_BIO_LINES, measure_meta, NULL,
-	                      wrapped);
+	/* What fits under the cover; the whole text has its own page. */
+	int room = FICHA_BOTTOM - (FICHA_TOP + ART_SIZE + SP_2) -
+	           ui_line_height(TXT_TITULO) -
+	           line_count * ui_line_height(TXT_CUERPO) - SP_1;
+	int most = now_clamp_lines(room / ui_line_height(TXT_META),
+	                           ARTIST_BIO_LINES);
+	bio_count = most ? text_wrap(bio, (float)now_text_w(), most,
+	                             measure_meta, NULL, wrapped)
+	                 : 0;
 	for (int i = 0; i < bio_count; i++) {
 		ui_parse(&bio_texts[i], text_buf, wrapped[i]);
 		C2D_TextOptimize(&bio_texts[i]);
@@ -567,10 +573,7 @@ void top_detail_draw(const detail_doc *doc, artwork_state *art, int art_y)
 		bio[i] = &bio_texts[i];
 	/* The cover gives up room to a long card. */
 	int top = art_y >= 0 ? art_y : FICHA_TOP;
-	int block = now_detail_block_h(ui_line_height(TXT_TITULO),
-	                               ui_line_height(TXT_CUERPO), line_count,
-	                               ui_line_height(TXT_META), bio_count);
-	top_now_draw_header(art, now_cover_rect(top, now_detail_art_size(top, block)),
+	top_now_draw_header(art, now_cover_rect(top, ART_SIZE),
 	                    &texts[0], lines, line_count, drawn_rolls,
 	                    placeholder(doc), bio, bio_count);
 	drawn_valid = true;

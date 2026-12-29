@@ -940,6 +940,8 @@ void view_settings_draw_bottom(void)
 	settings_look look = current_look();
 	settings_layout l = settings_nav_layout(&nav);
 
+	gfx_clip(0, settings_view_top(), SCREEN_BOTTOM_W,
+	         settings_view_bottom() - settings_view_top());
 	if (l.header) {
 		ui_rect h = settings_header_rect_at(look.scroll);
 		if (h.y + h.h > settings_view_top())
@@ -956,6 +958,7 @@ void view_settings_draw_bottom(void)
 		ui_fill(settings_scroll_track(), COL_CAPA);
 		ui_fill(settings_scroll_thumb(&l, look.scroll), COL_CLOROFILA);
 	}
+	gfx_unclip();
 
 	if (look.reading)
 		draw_reading_bar(&look);

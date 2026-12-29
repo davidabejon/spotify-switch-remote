@@ -101,19 +101,20 @@ static inline int settings_row_h(settings_kind kind)
 
 /* --- Layout ------------------------------------------------------------ */
 
+/* SP_1 either side of the content's band (FICHA_TOP..FICHA_BOTTOM). */
 static inline int settings_view_top(void)
 {
-	return TAB_H;
+	return FICHA_TOP - SP_1;
 }
 
 static inline int settings_view_bottom(void)
 {
-	return SCREEN_H - BAR_H;
+	return FICHA_BOTTOM + SP_1;
 }
 
 static inline ui_rect settings_header_rect_at(int scroll)
 {
-	ui_rect r = { SP_2, TAB_H + SP_1 - scroll, SCREEN_BOTTOM_W - 2 * SP_2,
+	ui_rect r = { SP_2, FICHA_TOP - scroll, SCREEN_BOTTOM_W - 2 * SP_2,
 	              TOUCH_MIN };
 	return r;
 }
@@ -157,7 +158,7 @@ static inline ui_rect settings_header_rule_rect(ui_rect header)
 /* Where the first row starts at scroll 0. */
 static inline int settings_first_y(const settings_layout *l)
 {
-	int y = TAB_H + SP_1;
+	int y = FICHA_TOP;
 	if (l->header)
 		y += TOUCH_MIN + SP_1;
 	return y;

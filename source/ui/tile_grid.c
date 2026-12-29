@@ -355,6 +355,8 @@ void tile_grid_draw(const tile_grid *g, const tile_grid_look *look)
 	int last = first + (geom->rows + 1) * cols - 1;
 	if (last > g->count - 1)
 		last = g->count - 1;
+	ui_rect clip = grid_area(geom);
+	gfx_clip(clip.x, clip.y, clip.w, clip.h);
 	for (int i = first; i <= last; i++)
 		if (i != look->selected)
 			draw_tile(g, grid_cell_rect(geom, i, look->scroll), i, look);
@@ -367,6 +369,7 @@ void tile_grid_draw(const tile_grid *g, const tile_grid_look *look)
 		ui_fill(grid_scroll_thumb(geom, look->scroll, g->count),
 		        COL_CLOROFILA);
 	}
+	gfx_unclip();
 }
 
 void tile_grid_draw_skeleton(grid_geom geom, int count)

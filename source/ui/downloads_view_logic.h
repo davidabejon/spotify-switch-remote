@@ -283,13 +283,13 @@ static inline int dlv_clamp_focus(const dlv_list *l, int focus)
 
 static inline int dlv_view_top(void)
 {
-	return TAB_H;
+	return FICHA_TOP - SP_1;
 }
 
 /* The height between the bars. */
 static inline int dlv_view_h(void)
 {
-	return SCREEN_H - BAR_H - TAB_H;
+	return FICHA_BOTTOM + SP_1 - dlv_view_top();
 }
 
 /* The list starts SP_1 under the tab bar and ends SP_1 over the button
@@ -342,13 +342,13 @@ static inline bool dlv_row_whole(const dlv_list *l, int i, int scroll)
 	if (i < 0 || i >= l->count)
 		return false;
 	ui_rect r = dlv_entry_rect(l, i, scroll);
-	return r.y >= dlv_view_top() && r.y + r.h <= SCREEN_H - BAR_H;
+	return r.y >= dlv_view_top() && r.y + r.h <= dlv_view_top() + dlv_view_h();
 }
 
 /* The row under (x, y), or -1: between the bars, rows only. */
 static inline int dlv_hit_row(const dlv_list *l, int x, int y, int scroll)
 {
-	if (y < dlv_view_top() || y >= SCREEN_H - BAR_H)
+	if (y < dlv_view_top() || y >= dlv_view_top() + dlv_view_h())
 		return -1;
 	for (int i = 0; i < l->count; i++) {
 		if (l->entries[i].kind == DLV_HEADER)
@@ -368,7 +368,7 @@ static inline void dlv_visible(const dlv_list *l, int scroll, int *from,
 	bool any = false;
 	for (int i = 0; i < l->count; i++) {
 		ui_rect r = dlv_entry_rect(l, i, scroll);
-		if (r.y + r.h <= dlv_view_top() || r.y >= SCREEN_H - BAR_H)
+		if (r.y + r.h <= dlv_view_top() || r.y >= dlv_view_top() + dlv_view_h())
 			continue;
 		if (!any)
 			*from = i;

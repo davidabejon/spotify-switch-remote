@@ -148,6 +148,13 @@ Es la medida de la 3DS multiplicada por 3.
   valor de un ajuste) no se repite en la ficha, ni hay dos indicadores de carga.
 - El estado (hora, Wi-Fi, batería) se ve siempre, en todas las pantallas; no se puede ocultar.
 - La columna izquierda nunca tiene controles (en Reproducción no hay columnas).
+- **La carátula no se mueve:** 576×576, centrada en la ficha, con el borde superior en
+  y = 132. Es la misma en todas las pantallas; si el texto de debajo es largo, se recorta el
+  texto, nunca la carátula.
+- **Mismos márgenes en todas las pantallas:** el contenido de las dos columnas empieza en
+  y = 132 y acaba en y = 972. Las listas muestran filas enteras y se recortan ahí; no pasan
+  por debajo de las pestañas ni de la barra de botones.
+- El selector de tipos de Búsqueda va en el panel, encima de la lista.
 
 ### 4.3 Espaciado (unidad 12 px)
 
@@ -376,7 +383,7 @@ Sigue la pantalla «Reproduciendo» de Spotify en televisión, con la identidad 
 
 | Zona (px de 1920×1080) | Contenido |
 |---|---|
-| Arriba izquierda, 600×600 | Carátula, o la letra sobre ella |
+| Izquierda | Carátula en su sitio de siempre, o la letra sobre ella |
 | Arriba derecha | «A continuación»: las dos pistas siguientes, que se tocan para saltar |
 | Derecha, alineado con la base de la carátula | Título (`t_titulo`), artista y álbum, todos enlaces |
 | Todo el ancho | Tiempo, barra de progreso y duración |
@@ -388,7 +395,7 @@ Los botones de letra y cola llevan su glifo (X, Y), así que la barra de botones
 
 Como Reproducción: la carátula en su sitio y, debajo, título y artista de lo que suena, el botón
 de volver y el nombre de lo que hay en cola. A la derecha, sin banda de cabecera, «A
-continuación» con las marcas de aleatorio y repetición y la posición, y 7 filas. La lista no
+continuación» con las marcas de aleatorio y repetición y la posición, y 6 filas. La lista no
 incluye la pista que suena; con la repetición de la cola sigue desde el principio.
 
 ---

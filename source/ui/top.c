@@ -203,17 +203,17 @@ void top_draw(app_tab tab, artwork_state *art)
 		draw_logo();
 		break;
 	}
-	if (strip_on)
+	/* Over the results' list, in the panel. */
+	if (strip_on) {
+		ui_scene(GFX_BOTTOM);
 		top_strip_draw(&strip);
+		ui_scene(GFX_TOP);
+	}
 	drawn_strip_on = strip_on;
 	/* Over whatever is in the column, on any tab. */
 	if (spinner_shows(mode))
-	{
-		bool big = mode == TOP_ART_BIG || mode == TOP_LYRICS;
-		ui_spinner(big ? ART_BIG / 2 : SCREEN_TOP_W / 2,
-		           FICHA_TOP + (big ? ART_BIG : ART_SIZE) / 2,
+		ui_spinner(SCREEN_TOP_W / 2, FICHA_TOP + ART_SIZE / 2,
 		           spinner_step());
-	}
 	drawn_spinning = spinner_shows(mode);
 	drawn_step = spinner_step();
 	drawn_mode = mode;

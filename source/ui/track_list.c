@@ -839,6 +839,8 @@ void track_list_draw(const track_list *l, const track_list_look *look)
 {
 	/* Mid-drag one more row peeks in at the bottom. The focused row goes
 	 * last, so its nudge draws over its neighbours. */
+	ui_rect clip = list_clip_rect(l->frame);
+	gfx_clip(clip.x, clip.y, clip.w, clip.h);
 	int from = list_first_row_in(l->frame, look->first);
 	int last = look->first + l->frame.rows - l->frame.lead;
 	if (last > l->count - 1)
@@ -856,6 +858,7 @@ void track_list_draw(const track_list *l, const track_list_look *look)
 		ui_fill(list_scroll_thumb_in(l->frame, look->scroll, l->count),
 		        COL_CLOROFILA);
 	}
+	gfx_unclip();
 }
 
 void track_list_draw_skeleton(list_frame frame)

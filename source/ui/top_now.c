@@ -240,6 +240,10 @@ void top_now_draw_header(artwork_state *art, ui_rect cover,
 
 	artwork_draw_or(art, cover, ART_SHADOW_OFF, icon);
 	int y = cover.y + cover.h + SP_2;
+	/* Many lines sit closer rather than run past the column's foot. */
+	int room = FICHA_BOTTOM - y - title_h;
+	if (count > 0 && count * body_h > room)
+		body_h = room / count;
 	header_text(title, y + title_h / 2, TXT_TITULO, COL_TEXTO,
 	            rolls ? rolls[0] : -1);
 	y += title_h;

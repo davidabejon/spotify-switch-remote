@@ -158,8 +158,8 @@ typedef struct {
 } results_strip;
 
 /* The strip's span: the top screen inside e3. */
-#define RESULTS_STRIP_X0 SP_3
-#define RESULTS_STRIP_W  (SCREEN_TOP_W - 2 * SP_3)
+#define RESULTS_STRIP_X0 SP_2
+#define RESULTS_STRIP_W  (SCREEN_BOTTOM_W - 2 * SP_2)
 
 /* `n` segments across the strip, GRID_GAP apart; the remainder of the
  * division goes to the first ones, one pixel each, as on the home grid.

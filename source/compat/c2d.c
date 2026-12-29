@@ -90,12 +90,18 @@ static void gradient_px(float x, float y, float w, float h, u32 tl, u32 tr,
 	SDL_RenderGeometry(renderer, NULL, v, 4, order, 6);
 }
 
+/* Nested clips keep to what the outer ones allow: a marquee inside a
+ * clipped list. */
+static SDL_Rect clips[4];
+static int clip_count;
+
 void gfx_begin(void)
 {
 	SDL_Event event;
 	while (SDL_PollEvent(&event)) {
 	}
 	origin_x = origin_y = 0;
+	clip_count = 0;
 	SDL_RenderSetClipRect(renderer, NULL);
 	gradient_px(0, 0, WIN_W, WIN_H, COL_FONDO_SUP, COL_FONDO_SUP,
 	            COL_FONDO_INF, COL_FONDO_INF);
@@ -131,12 +137,20 @@ void gfx_clip(int x, int y, int w, int h)
 {
 	SDL_Rect r = { (x + origin_x) * S, (y + origin_y) * S,
 	               w > 0 ? w * S : 0, h > 0 ? h * S : 0 };
+	if (clip_count > 0 &&
+	    !SDL_IntersectRect(&clips[clip_count - 1], &r, &r))
+		r.w = r.h = 0;
+	if (clip_count < 4)
+		clips[clip_count++] = r;
 	SDL_RenderSetClipRect(renderer, &r);
 }
 
 void gfx_unclip(void)
 {
-	SDL_RenderSetClipRect(renderer, NULL);
+	if (clip_count > 0)
+		clip_count--;
+	SDL_RenderSetClipRect(renderer, clip_count > 0 ? &clips[clip_count - 1]
+	                                               : NULL);
 }
 
 /* Both edges rounded the same way, so touching rectangles stay touching. */

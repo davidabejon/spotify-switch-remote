@@ -35,12 +35,11 @@ static inline ui_rect now_art_rect(void)
 	return now_cover_rect(FICHA_TOP, ART_SIZE);
 }
 
-/* The Playing tab's cover, at the column's top left. The title, up next,
- * the bar and the controls are the panel's (player_logic.h). */
+/* The Playing tab's cover: the same place and size as on every other
+ * screen. */
 static inline ui_rect now_big_art_rect(void)
 {
-	ui_rect r = { 0, FICHA_TOP, ART_BIG, ART_BIG };
-	return r;
+	return now_art_rect();
 }
 
 /* The progress bar, as wide as the cover, over the times at the column's
@@ -87,7 +86,8 @@ static inline int results_strip_y(void)
 
 static inline int results_card_y(void)
 {
-	return results_strip_y() + RESULTS_STRIP_H + SP_2;
+	/* The strip of kinds is the panel's: the card's cover stays put. */
+	return FICHA_TOP;
 }
 
 /* The detail card's cover side: as large as the one of what plays, smaller

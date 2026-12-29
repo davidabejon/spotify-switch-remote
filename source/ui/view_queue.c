@@ -586,8 +586,12 @@ void view_queue_draw_bottom(void)
 	queue_look look = current_look();
 
 	track_list_draw(&list, &look.list);
-	if (look.adding)
+	if (look.adding) {
+		ui_rect clip = list_clip_rect(list.frame);
+		gfx_clip(clip.x, clip.y, clip.w, clip.h);
 		draw_adding(&look);
+		gfx_unclip();
+	}
 	else if (!look.count) {
 		ui_rect row = list_row_rect_in(list.frame, 0);
 		ui_text(&end_text, row.x, row.y + row.h / 2, TXT_CUERPO,
