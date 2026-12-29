@@ -514,12 +514,30 @@ static bool save_shown(void)
 
 static bool volume_shown(void)
 {
-	return info.remote && info.volume_usable;
+	return info.remote && info.volume_usable &&
+	       info.phase != PLAYER_PHASE_IDLE;
+}
+
+/* The middle of what the bars leave free, where the idle message goes. */
+static int free_middle(void)
+{
+	return (TAB_H + SCREEN_H - BAR_H) / 2;
+}
+
+/* With nothing playing there is no transport row to sit in: the devices
+ * button goes centred under the message. */
+static ui_rect devices_rect(void)
+{
+	if (info.phase != PLAYER_PHASE_IDLE)
+		return player_devices_rect(info.remote);
+	ui_rect r = { GFX_PANEL_X + (SCREEN_BOTTOM_W - PLAYER_DEVICES_W) / 2,
+	              free_middle(), PLAYER_DEVICES_W, TOUCH_MIN };
+	return r;
 }
 
 static bool save_enabled(void)
 {
-	return save_shown() && !info.offline &&
+	return save_shown() && !info.remote && !info.offline &&
 	       (info.saved == DL_BUTTON_DOWNLOAD ||
 	                        info.saved == DL_BUTTON_RETRY);
 }
@@ -537,7 +555,7 @@ static player_look current_look(void)
 		.shuffle_usable = info.shuffle_usable,
 		.repeat = info.repeat,
 		.remote = info.remote,
-		.volume_usable = info.volume_usable,
+		.volume_usable = volume_shown(),
 		.volume = info.volume,
 		.devices_pressed = press_down(&press_devices),
 		.volume_pressed = { press_down(&press_volume[0]),
@@ -742,7 +760,7 @@ static player_action handle_touch(u32 down, u32 held, u32 up, bool *owned)
 		if (hit >= 0 && !control_enabled(hit))
 			hit = -1;
 		if (hit < 0 &&
-		    ui_rect_contains(player_devices_rect(), x, y))
+		    ui_rect_contains(devices_rect(), x, y))
 			hit = DEVICES_CONTROL;
 		if (hit < 0 && volume_shown()) {
 			if (ui_rect_contains(player_volume_rect(-1), x, y))
@@ -762,7 +780,7 @@ static player_action handle_touch(u32 down, u32 held, u32 up, bool *owned)
 			         ui_rect_contains(player_download_rect(), x, y))
 				hit = SAVE_CONTROL;
 			else if (save_shown() &&
-			         ui_rect_contains(player_lyrics_rect(), x, y))
+			         ui_rect_contains(player_lyrics_rect(info.remote), x, y))
 				hit = LYRICS_CONTROL;
 			for (int i = 0; hit < 0 && i < info.next_count; i++)
 				if (player_links_enabled(info.phase) &&
@@ -1065,6 +1083,8 @@ static void draw_link(int link, const C2D_Text *text, float scale,
  * a check once on the card. */
 static void draw_saved(const player_look *look)
 {
+	if (look->remote)
+		return;
 	ui_rect r = player_download_rect();
 	bool wants = look->saved == DL_BUTTON_DOWNLOAD ||
 	             look->saved == DL_BUTTON_RETRY;
@@ -1091,7 +1111,7 @@ static void draw_chips(const player_look *look)
 	bool glyphs = !look->touch_mode;
 	if (look->saved != (dl_button)-1) {
 		ui_control_look button = { .pressed = look->lyrics_pressed };
-		ui_glyph_button(player_lyrics_rect(),
+		ui_glyph_button(player_lyrics_rect(look->remote),
 		                look->lyrics ? UI_BUTTON_PRIMARY
 		                             : UI_BUTTON_SECONDARY, button,
 		                glyphs ? &letter_text[GLYPH_X] : NULL,
@@ -1114,7 +1134,7 @@ static void draw_chips(const player_look *look)
 static void draw_remote(const player_look *look)
 {
 	ui_control_look button = { .pressed = look->devices_pressed };
-	ui_button(player_devices_rect(), UI_BUTTON_SECONDARY, button,
+	ui_button(devices_rect(), UI_BUTTON_SECONDARY, button,
 	          &devices_label, NULL);
 	if (!look->remote)
 		return;
@@ -1323,13 +1343,13 @@ void view_player_draw_bottom(void)
 	player_look look = current_look();
 	/* The whole canvas, not only the panel. */
 	ui_scene(GFX_FULL);
-	int middle = (TAB_H + SCREEN_H - BAR_H) / 2;
+	int middle = free_middle();
 
 	switch (look.phase) {
 	case PLAYER_PHASE_IDLE:
-		/* A single message: centred (3.3). */
+		/* A single message: centred (3.3), over the devices button. */
 		ui_text_centered(&idle_text, GFX_PANEL_X + SCREEN_BOTTOM_W / 2,
-		                 middle,
+		                 middle - SP_4,
 		                 TXT_CUERPO, COL_TEXTO);
 		break;
 	case PLAYER_PHASE_FAILED: {
