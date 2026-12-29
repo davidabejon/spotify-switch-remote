@@ -404,10 +404,34 @@ static size_t run_length(sized_font *f, const char *s, size_t len, int *face)
 	return at > len ? len : at;
 }
 
-/* Runs `len` bytes of one line through the faces: the width in px, and the
- * glyphs drawn when `target` is given. */
+/* How far the glyphs of a line reach past the first face's cell, in px: the
+ * console's fonts have tails and accents outside their declared height. */
+typedef struct {
+	int above, below;
+} overhang;
+
+/* The px SDL_ttf moves a rendered run's baseline down to fit what rises
+ * over the face's ascent. */
+static int raised_px(TTF_Font *font, const char *s)
+{
+	int ascent = TTF_FontAscent(font), raised = 0;
+	size_t len = strlen(s);
+	for (size_t at = 0; at < len;) {
+		u32 cp;
+		at += utf8_next(s + at, &cp);
+		int maxy;
+		if (TTF_GlyphMetrics32(font, cp, NULL, NULL, NULL, &maxy, NULL) == 0 &&
+		    maxy - ascent > raised)
+			raised = maxy - ascent;
+	}
+	return raised;
+}
+
+/* Runs `len` bytes of one line through the faces: the width in px. With
+ * `over`, how far it reaches outside the cell, added to what it holds. With
+ * `target`, the glyphs drawn on it, the cell's top `over->above` down. */
 static int line_px(sized_font *f, const char *s, size_t len,
-                   SDL_Surface *target)
+                   overhang *over, SDL_Surface *target)
 {
 	int x = 0;
 	char chunk[1024];
@@ -421,18 +445,28 @@ static int line_px(sized_font *f, const char *s, size_t len,
 		TTF_Font *font = face_of(f, face);
 		int w = 0, h = 0;
 		if (font && TTF_SizeUTF8(font, chunk, &w, &h) == 0) {
-			if (target) {
-				SDL_Color white = { 255, 255, 255, 255 };
-				SDL_Surface *piece = TTF_RenderUTF8_Blended(font, chunk,
-				                                            white);
-				if (piece) {
-					/* Baselines together. */
-					TTF_Font *first = face_of(f, 0);
-					SDL_Rect dst = { x, TTF_FontAscent(first) -
-					                    TTF_FontAscent(font), 0, 0 };
-					SDL_SetSurfaceBlendMode(piece, SDL_BLENDMODE_NONE);
-					SDL_BlitSurface(piece, NULL, target, &dst);
-					SDL_FreeSurface(piece);
+			if (over) {
+				/* Baselines together. */
+				TTF_Font *first = face_of(f, 0);
+				int top = TTF_FontAscent(first) - TTF_FontAscent(font) -
+				          raised_px(font, chunk);
+				if (target) {
+					SDL_Color white = { 255, 255, 255, 255 };
+					SDL_Surface *piece = TTF_RenderUTF8_Blended(font, chunk,
+					                                            white);
+					if (piece) {
+						SDL_Rect dst = { x, over->above + top, 0, 0 };
+						SDL_SetSurfaceBlendMode(piece,
+						                        SDL_BLENDMODE_NONE);
+						SDL_BlitSurface(piece, NULL, target, &dst);
+						SDL_FreeSurface(piece);
+					}
+				} else {
+					int below = top + h - TTF_FontHeight(first);
+					if (-top > over->above)
+						over->above = -top;
+					if (below > over->below)
+						over->below = below;
 				}
 			}
 			x += w;
@@ -451,6 +485,7 @@ typedef struct {
 	u32 hash;
 	SDL_Texture *tex;
 	int w, h;
+	overhang over;
 	u32 used;
 } cached_line;
 
@@ -486,16 +521,18 @@ static cached_line *line_texture(const char *s, size_t len, int px)
 	}
 	sized_font *f = font_of(px);
 	TTF_Font *first = face_of(f, 0);
-	int w = line_px(f, s, len, NULL);
+	overhang over = { 0, 0 };
+	int w = line_px(f, s, len, &over, NULL);
 	if (!first || w <= 0)
 		return NULL;
 	if (w > 4096)
 		w = 4096;
 	SDL_Surface *surface = SDL_CreateRGBSurfaceWithFormat(0, w,
-		TTF_FontHeight(first), 32, SDL_PIXELFORMAT_ARGB8888);
+		TTF_FontHeight(first) + over.above + over.below, 32,
+		SDL_PIXELFORMAT_ARGB8888);
 	if (!surface)
 		return NULL;
-	line_px(f, s, len, surface);
+	line_px(f, s, len, &over, surface);
 	cached_line *c = &cache[victim];
 	if (c->tex)
 		SDL_DestroyTexture(c->tex);
@@ -504,6 +541,7 @@ static cached_line *line_texture(const char *s, size_t len, int px)
 	c->tex = SDL_CreateTextureFromSurface(renderer, surface);
 	c->w = surface->w;
 	c->h = surface->h;
+	c->over = over;
 	SDL_FreeSurface(surface);
 	c->text = malloc(len + 1);
 	if (!c->tex || !c->text) {
@@ -570,7 +608,7 @@ static float text_units(const char *s, float scale)
 	for (;;) {
 		const char *end = strchr(s, '\n');
 		size_t len = end ? (size_t)(end - s) : strlen(s);
-		int w = len ? line_px(f, s, len, NULL) : 0;
+		int w = len ? line_px(f, s, len, NULL, NULL) : 0;
 		if (w > widest)
 			widest = w;
 		if (!end)
@@ -628,9 +666,12 @@ static void draw_line(const char *s, size_t len, int px, float x, float y,
 		left -= c->w / 2;
 	else if (flags & C2D_AlignRight)
 		left -= c->w;
-	/* Centred in the line's cell. */
+	/* The face's own height centred in the line's cell: what overhangs it
+	 * spills out on its side. */
 	int cell = (int)SDL_lroundf(LINE_UNITS * scale * S);
-	int top = (int)SDL_lroundf((y + origin_y) * S) + (cell - c->h) / 2;
+	int body = c->h - c->over.above - c->over.below;
+	int top = (int)SDL_lroundf((y + origin_y) * S) + (cell - body) / 2 -
+	          c->over.above;
 	SDL_Color col = sdl_color(color);
 	SDL_SetTextureColorMod(c->tex, col.r, col.g, col.b);
 	SDL_SetTextureAlphaMod(c->tex, col.a);
@@ -641,12 +682,12 @@ static void draw_line(const char *s, size_t len, int px, float x, float y,
 /* How many bytes of `s` (one paragraph) go on a line `width` px wide. */
 static size_t wrap_at(sized_font *f, const char *s, size_t len, int width)
 {
-	if (line_px(f, s, len, NULL) <= width)
+	if (line_px(f, s, len, NULL, NULL) <= width)
 		return len;
 	size_t best = 0;
 	for (size_t i = 1; i < len; i++)
 		if (s[i] == ' ') {
-			if (line_px(f, s, i, NULL) > width)
+			if (line_px(f, s, i, NULL, NULL) > width)
 				break;
 			best = i;
 		}
@@ -657,7 +698,7 @@ static size_t wrap_at(sized_font *f, const char *s, size_t len, int width)
 	while (at < len) {
 		u32 cp;
 		size_t n = utf8_next(s + at, &cp);
-		if (at && line_px(f, s, at + n, NULL) > width)
+		if (at && line_px(f, s, at + n, NULL, NULL) > width)
 			break;
 		at += n;
 	}
