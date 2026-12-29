@@ -56,6 +56,7 @@ typedef struct {
 
 typedef struct {
 	char uri[REMOTE_URI_MAX];
+	char uid[48];           /* the entry's own id, when sent */
 	bool queued;            /* added by hand, not from the context */
 } remote_next;
 
@@ -268,6 +269,8 @@ static inline void remote_read_next(const char *arr, size_t len,
 			n->uri[0] = '\0';
 			continue;
 		}
+		if (!json_member_str(item, ilen, "uid", n->uid, sizeof(n->uid)))
+			n->uid[0] = '\0';
 		char provider[16];
 		n->queued = (json_member_str(item, ilen, "provider", provider,
 		                             sizeof(provider)) &&
@@ -612,6 +615,24 @@ static inline bool remote_cmd_play(remote_request *r, const char *from,
 		remote_put_string(&w, track_uri);
 	}
 	remote_put(&w, "},\"player_options_override\":{}}");
+	return remote_end_command(&w);
+}
+
+/* Skips ahead to `entry`, one of the tracks coming next. */
+static inline bool remote_cmd_skip_to(remote_request *r, const char *from,
+                                      const char *to, const remote_next *entry)
+{
+	remote_writer w = remote_begin_command(r, from, to, "skip_next");
+	if (!entry || !entry->uri[0])
+		return false;
+	remote_put(&w, ",\"track\":{\"uri\":");
+	remote_put_string(&w, entry->uri);
+	if (entry->uid[0]) {
+		remote_put(&w, ",\"uid\":");
+		remote_put_string(&w, entry->uid);
+	}
+	remote_put(&w, ",\"provider\":\"%s\"}",
+	           entry->queued ? "queue" : "context");
 	return remote_end_command(&w);
 }
 

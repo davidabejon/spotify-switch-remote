@@ -26,6 +26,12 @@ void player_set_mono(bool mono);
 
 /* The track at position `pos` of the queue's order. */
 void player_play(spotify_session *session, int pos);
+/* The same, from `position_ms` of it. */
+void player_play_at(spotify_session *session, int pos, uint32_t position_ms,
+                    bool paused);
+/* Stops and forgets the track without waiting: player_pump reaps what was
+ * still running. */
+void player_halt(void);
 void player_toggle(void);
 void player_skip(int direction);
 void player_previous(void);

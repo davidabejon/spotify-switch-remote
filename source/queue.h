@@ -52,6 +52,14 @@ void queue_play_list(spotify_session *session, const detail_doc *doc);
 void queue_play_rows(spotify_session *session, const detail_doc *doc);
 /* What the list of `doc` is, for a queue made of it. */
 queue_origin origin_of(const detail_doc *doc);
+/* The URI of the list the queue came from (an album, a playlist, an
+ * artist, SP_LIKED_URI, or another device's context), "" when unknown. */
+const char *queue_context(void);
+/* Takes up another device's music: `count` tracks, the first playing, from
+ * `position_ms`, in the order given (never shuffled). */
+void queue_play_handoff(spotify_session *session, const sp_track *tracks,
+                        int count, uint32_t position_ms, bool paused,
+                        const char *context);
 void queue_jump(int track);
 void queue_remove(int track);
 /* Once per frame, online. */

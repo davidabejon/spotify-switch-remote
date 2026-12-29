@@ -323,6 +323,27 @@ void player_play(spotify_session *session, int pos)
 	player_play_towards(session, pos, pos < queue_pos ? -1 : 1);
 }
 
+void player_play_at(spotify_session *session, int pos, uint32_t position_ms,
+                    bool paused)
+{
+	if (pos < 0 || pos >= playback_queue_count)
+		return;
+	const sp_track *track = &playback_queue[playback_order[pos]];
+	resume_ms = position_ms < (uint32_t)track->duration_ms ? position_ms : 0;
+	snprintf(resume_uri, sizeof(resume_uri), "%s", track->uri);
+	player_play(session, pos);
+	player.paused = paused;
+}
+
+void player_halt(void)
+{
+	player_release();
+	player.phase = PLAYER_PHASE_IDLE;
+	player.error[0] = '\0';
+	resume_ms = 0;
+	fail_streak = 0;
+}
+
 /* Starts the track's preparation thread. Not while a skipped track's is
  * still running, nor a skipped track's download, nor while the thumbnails
  * finish their last request or the downloads their current one (they must
