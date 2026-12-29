@@ -9,8 +9,8 @@
  *   title     162..204   right of the cover, a link, the largest text
  *   artist    204..236   and album, links, level with the cover's bottom
  *   progress  238..270   elapsed, the bar, duration, across the canvas
- *   transport 276..324   download; shuffle, previous, play, next, repeat,
- *                        centred; lyrics and queue
+ *   transport 276..324   download and lyrics; shuffle, previous, play, next,
+ *                        repeat, centred; queue
  *   hints     336..360   button bar
  *
  * The links (STYLES.md 5.14) are touch only, TOUCH_MIN high (STYLES.md
@@ -146,12 +146,13 @@ static inline ui_rect player_link_rect(int link, int artist_w)
 	}
 }
 
-/* The lyrics button, left of the queue's: as X. */
+/* The lyrics button, right of the download's: as X. With it the left side
+ * is as wide as the queue's button on the right. */
 static inline ui_rect player_lyrics_rect(void)
 {
-	ui_rect r = player_link_rect(PLAYER_LINK_QUEUE, 0);
-	r.x -= SP_2 + PLAYER_LYRICS_W;
-	r.w = PLAYER_LYRICS_W;
+	ui_rect r = { PLAYER_LEFT + TOUCH_MIN + SP_2,
+	              PLAYER_CONTROLS_CY - TOUCH_MIN / 2,
+	              PLAYER_LYRICS_W, TOUCH_MIN };
 	return r;
 }
 

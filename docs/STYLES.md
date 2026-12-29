@@ -393,7 +393,7 @@ Sigue la pantalla «Reproduciendo» de Spotify en televisión, con la identidad 
 | Arriba derecha | «A continuación»: las dos pistas siguientes, que se tocan para saltar |
 | Derecha, alineado con la base de la carátula | Título (104 px) en una fila; debajo, artista y álbum (63 px) en la misma, todos enlaces |
 | Todo el ancho | Tiempo, barra de progreso y duración |
-| Fila inferior | Descarga a la izquierda; aleatorio, anterior, pausa, siguiente y repetición centrados; letra y cola a la derecha |
+| Fila inferior | Descarga y letra a la izquierda; aleatorio, anterior, pausa, siguiente y repetición centrados; cola a la derecha |
 
 Los botones de letra y cola llevan su glifo (X, Y), así que la barra de botones no los repite.
 
