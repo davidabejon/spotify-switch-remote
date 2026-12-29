@@ -904,16 +904,17 @@ static void draw_bar(const settings_layout *l, const settings_look *look)
 	int n = 0;
 	hints[n++] = (ui_hint){ &letter_text[GLYPH_A],
 	                        &hint_text[a_hint(l, look->focus)],
-	                        glyph_colors[GLYPH_A], look->glyph[GLYPH_A], NULL };
+	                        glyph_colors[GLYPH_A], look->glyph[GLYPH_A], NULL, KEY_A, 0 };
 	C2D_Image dpad = icon_image(ICON_DPAD_LR);
 	const settings_entry *focused = entry(look->focus);
 	if (focused && focused->kind == SETTINGS_KIND_CHOICE)
 		hints[n++] = (ui_hint){ &letter_text[GLYPH_DPAD],
 		                        &hint_text[HINT_CHANGE],
 		                        glyph_colors[GLYPH_DPAD],
-		                        look->glyph[GLYPH_DPAD], &dpad };
+		                        look->glyph[GLYPH_DPAD], &dpad,
+		                        KEY_DLEFT, KEY_DRIGHT };
 	hints[n++] = (ui_hint){ &letter_text[GLYPH_B], &hint_text[HINT_BACK],
-	                        glyph_colors[GLYPH_B], look->glyph[GLYPH_B], NULL };
+	                        glyph_colors[GLYPH_B], look->glyph[GLYPH_B], NULL, KEY_B, 0 };
 	ui_button_bar(settings_hints_rect(), hints, n);
 }
 
@@ -926,11 +927,11 @@ static void draw_reading_bar(const settings_look *look)
 	C2D_Image updown = icon_image(ICON_DPAD_UD);
 	hints[n++] = (ui_hint){ &letter_text[GLYPH_DPAD], &hint_text[HINT_SCROLL],
 	                        glyph_colors[GLYPH_DPAD], look->glyph[GLYPH_DPAD],
-	                        &updown };
+	                        &updown, KEY_DUP, KEY_DDOWN };
 	hints[n++] = (ui_hint){ &letter_text[GLYPH_A], &hint_text[HINT_CLOSE],
-	                        glyph_colors[GLYPH_A], look->glyph[GLYPH_A], NULL };
+	                        glyph_colors[GLYPH_A], look->glyph[GLYPH_A], NULL, KEY_A, 0 };
 	hints[n++] = (ui_hint){ &letter_text[GLYPH_B], &hint_text[HINT_CLOSE],
-	                        glyph_colors[GLYPH_B], look->glyph[GLYPH_B], NULL };
+	                        glyph_colors[GLYPH_B], look->glyph[GLYPH_B], NULL, KEY_B, 0 };
 	ui_button_bar(settings_hints_rect(), hints, n);
 }
 

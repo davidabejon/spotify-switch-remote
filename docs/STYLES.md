@@ -260,8 +260,14 @@ interactivos y las pestañas en reposo llevan relleno `capa` y contorno, sin rel
   `tinta`. Es neutro porque los botones de Switch no tienen color.
 - A la izquierda (1440 px), las acciones de la vista. A la derecha, el estado: hora, Wi-Fi,
   batería y temporizador.
-- **Entrada táctil:** tras un toque se ocultan todos los glifos de botón (también L, R, ZL y
-  ZR); vuelven al usar el mando. Las etiquetas y el layout no se mueven.
+- **Entrada táctil:** toda la aplicación se puede manejar solo con el dedo. Cada acción de la
+  barra es un objetivo táctil (96 px de alto hasta el borde inferior) que pulsa su botón. Tras
+  un toque se ocultan todos los glifos (también L, R, ZL y ZR) y cada acción se dibuja como un
+  botón en relieve; las de la cruceta, con una flecha a cada lado de la etiqueta, una por
+  sentido. Vuelven los glifos al usar el mando.
+- Lo que solo tenía botón físico tiene también un camino táctil: salir (Ajustes → General) y
+  desplazar la letra sin sincronizar (arrastrando sobre la carátula).
+- Los avisos de confirmación no nombran botones: «Pulsa otra vez para…».
 
 ### 5.7 Barra de progreso
 

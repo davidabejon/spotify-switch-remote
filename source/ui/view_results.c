@@ -782,26 +782,27 @@ static void draw_bar(const results_look *look)
 	if (a_label)
 		hints[n++] = (ui_hint){ &letter_text[GLYPH_A], a_label,
 		                        glyph_colors[GLYPH_A],
-		                        look->glyph[GLYPH_A], NULL };
+		                        look->glyph[GLYPH_A], NULL, KEY_A, 0 };
 	if (tracks)
 		hints[n++] = (ui_hint){ &letter_text[GLYPH_X], &hint_detail,
 		                        glyph_colors[GLYPH_X],
-		                        look->glyph[GLYPH_X], NULL };
+		                        look->glyph[GLYPH_X], NULL, KEY_X, 0 };
 	if (mode == MODE_LIST || mode == MODE_ERROR)
 		hints[n++] = (ui_hint){ &letter_text[GLYPH_Y], &hint_search,
 		                        glyph_colors[GLYPH_Y],
-		                        look->glyph[GLYPH_Y], NULL };
+		                        look->glyph[GLYPH_Y], NULL, KEY_Y, 0 };
 	if (n < (switches ? 3 : 4))
 		hints[n++] = (ui_hint){ &letter_text[GLYPH_B],
 		                        mode == MODE_SEARCHING ? &hint_cancel
 		                                               : &hint_back,
 		                        glyph_colors[GLYPH_B],
-		                        look->glyph[GLYPH_B], NULL };
+		                        look->glyph[GLYPH_B], NULL, KEY_B, 0 };
 	/* Last, against the right margin: the same place on every kind. */
 	if (switches)
 		hints[n++] = (ui_hint){ &letter_text[GLYPH_DPAD], &hint_kind,
 		                        glyph_colors[GLYPH_DPAD],
-		                        look->glyph[GLYPH_DPAD], &dpad };
+		                        look->glyph[GLYPH_DPAD], &dpad,
+		                        KEY_DLEFT, KEY_DRIGHT };
 	ui_button_bar_split(list_hints_rect(), hints, n, switches ? 1 : 0);
 }
 

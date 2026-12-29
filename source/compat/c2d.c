@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "3ds.h"
 #include "citro2d.h"
 #include "theme.h"
 
@@ -102,6 +103,7 @@ void gfx_begin(void)
 	}
 	origin_x = origin_y = 0;
 	clip_count = 0;
+	nx_hint_clear();
 	SDL_RenderSetClipRect(renderer, NULL);
 	gradient_px(0, 0, WIN_W, WIN_H, COL_FONDO_SUP, COL_FONDO_SUP,
 	            COL_FONDO_INF, COL_FONDO_INF);

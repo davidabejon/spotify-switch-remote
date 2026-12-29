@@ -277,13 +277,79 @@ static int hint_glyph_width(const ui_hint *h)
 	return h->icon ? ui_glyph_icon_width() : ui_glyph_width(h->letter);
 }
 
-/* One action at `x`; returns where the next one starts. In touch mode
- * the glyph is not drawn but keeps its room (5.6): labels stay put. */
+/* The room of each arrow of a D-pad's button. */
+#define HINT_ARROW_W 20
+
+/* A D-pad's action in touch mode: its two ways, one at each end. */
+static bool hint_two_ways(const ui_hint *h)
+{
+	return h->key2 && nx_touch_mode();
+}
+
+static int hint_width(const ui_hint *h)
+{
+	int label = h->label
+	            ? ui_px_ceil(ui_text_width(h->label, TXT_META)) : 0;
+	if (hint_two_ways(h))
+		return 2 * HINT_ARROW_W + label;
+	return hint_glyph_width(h) + (h->label ? SP_1 + label : 0);
+}
+
+/* A small solid arrow centred on (cx, cy), pointing where `key` moves. */
+static void hint_arrow(int cx, int cy, u32 key)
+{
+	for (int i = 0; i < 5; i++) {
+		if (key == KEY_DLEFT)
+			ui_fill((ui_rect){ cx - 2 + i, cy - i, 1, 2 * i + 1 },
+			        COL_TEXTO);
+		else if (key == KEY_DRIGHT)
+			ui_fill((ui_rect){ cx + 2 - i, cy - i, 1, 2 * i + 1 },
+			        COL_TEXTO);
+		else if (key == KEY_DUP)
+			ui_fill((ui_rect){ cx - i, cy - 2 + i, 2 * i + 1, 1 },
+			        COL_TEXTO);
+		else
+			ui_fill((ui_rect){ cx - i, cy + 2 - i, 2 * i + 1, 1 },
+			        COL_TEXTO);
+	}
+}
+
+/* One action at `x`; returns where the next one starts. It registers where
+ * a finger presses it, TOUCH_MIN high down to the screen's edge. In touch
+ * mode it is a button, its glyph gone (5.6). */
 static int draw_hint(const ui_hint *h, int x, int cy)
 {
-	if (nx_touch_mode())
-		x += hint_glyph_width(h);
-	else if (h->icon)
+	int w = hint_width(h);
+	int left = x - SP_3 / 2, top = SCREEN_H - TOUCH_MIN;
+	if (h->key2) {
+		int half = (w + SP_3) / 2;
+		nx_hint_add(left, top, half, TOUCH_MIN, h->key);
+		nx_hint_add(left + half, top, w + SP_3 - half, TOUCH_MIN,
+		            h->key2);
+	} else {
+		nx_hint_add(left, top, w + SP_3, TOUCH_MIN, h->key);
+	}
+
+	if (nx_touch_mode() && (h->label || h->key2)) {
+		ui_rect r = { x - SP_1, cy - BAR_H / 2 + 3, w + 2 * SP_1,
+		              BAR_H - 5 };
+		ui_rect body = ui_bevel_rect(r, h->inverted ? COL_CAPA
+		                                            : COL_CAPA_ALTA,
+		                             COL_CAPA_LUZ, COL_SOMBRA,
+		                             h->inverted);
+		int mid = body.y + body.h / 2;
+		if (h->key2) {
+			hint_arrow(body.x + HINT_ARROW_W / 2, mid, h->key);
+			hint_arrow(body.x + body.w - HINT_ARROW_W / 2, mid,
+			           h->key2);
+		}
+		if (h->label)
+			ui_text_centered(h->label, body.x + body.w / 2, mid,
+			                 TXT_META, COL_TEXTO);
+		return x + w + SP_3;
+	}
+
+	if (h->icon)
 		x += ui_glyph_icon(x, cy, h->icon, h->inverted);
 	else
 		x += ui_glyph(x, cy, h->letter, h->color, h->inverted);
@@ -297,12 +363,8 @@ static int draw_hint(const ui_hint *h, int x, int cy)
 static int hints_width(const ui_hint *hints, int count)
 {
 	int width = 0;
-	for (int i = 0; i < count; i++) {
-		width += hint_glyph_width(&hints[i]) + (i ? SP_3 : 0);
-		if (hints[i].label)
-			width += SP_1 + ui_px_ceil(ui_text_width(hints[i].label,
-			                                         TXT_META));
-	}
+	for (int i = 0; i < count; i++)
+		width += hint_width(&hints[i]) + (i ? SP_3 : 0);
 	return width;
 }
 

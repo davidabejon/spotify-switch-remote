@@ -1106,15 +1106,15 @@ static void draw_hints(const player_look *look)
 	if (a_label)
 		hints[n++] = (ui_hint){ &letter_text[GLYPH_A], a_label,
 		                        glyph_colors[GLYPH_A],
-		                        look->glyph[GLYPH_A], NULL };
+		                        look->glyph[GLYPH_A], NULL, KEY_A, 0 };
 	/* Lyrics and queue are buttons on screen with their glyphs; a failed
 	 * track has none, and Y still opens the queue. */
 	if (look->phase == PLAYER_PHASE_FAILED && has_queue())
 		hints[n++] = (ui_hint){ &letter_text[GLYPH_Y], &hint_queue,
 		                        glyph_colors[GLYPH_Y],
-		                        look->glyph[GLYPH_Y], NULL };
+		                        look->glyph[GLYPH_Y], NULL, KEY_Y, 0 };
 	hints[n++] = (ui_hint){ &letter_text[GLYPH_B], &hint_back,
-	                        glyph_colors[GLYPH_B], look->glyph[GLYPH_B], NULL };
+	                        glyph_colors[GLYPH_B], look->glyph[GLYPH_B], NULL, KEY_B, 0 };
 	/* 5.6: four actions that do not fit lose the last one's label. */
 	int width = 0;
 	for (int i = 0; i < n; i++)

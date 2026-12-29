@@ -604,13 +604,13 @@ void view_queue_draw_bottom(void)
 	if (focused_track() >= 0)
 		hints[n++] = (ui_hint){ &letter_text[GLYPH_A], &hint_play,
 		                        glyph_colors[GLYPH_A],
-		                        look.glyph[GLYPH_A], NULL };
+		                        look.glyph[GLYPH_A], NULL, KEY_A, 0 };
 	if (removable())
 		hints[n++] = (ui_hint){ &letter_text[GLYPH_X], &hint_remove,
 		                        glyph_colors[GLYPH_X], look.glyph[GLYPH_X],
-		                        NULL };
+		                        NULL, KEY_X, 0 };
 	hints[n++] = (ui_hint){ &letter_text[GLYPH_B], &hint_back,
-	                        glyph_colors[GLYPH_B], look.glyph[GLYPH_B], NULL };
+	                        glyph_colors[GLYPH_B], look.glyph[GLYPH_B], NULL, KEY_B, 0 };
 	/* After the rows: nudged and dragged ones slide under it. */
 	ui_button_bar(list_hints_rect(), hints, n);
 

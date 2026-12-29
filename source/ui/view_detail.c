@@ -1239,8 +1239,12 @@ static void draw_header(const detail_look *look)
 
 static ui_hint hint(int glyph, const C2D_Text *label, const detail_look *look)
 {
+	static const u32 keys[GLYPH_COUNT] = {
+		[GLYPH_A] = KEY_A, [GLYPH_B] = KEY_B,
+		[GLYPH_X] = KEY_X, [GLYPH_Y] = KEY_Y,
+	};
 	return (ui_hint){ &letter_text[glyph], label, glyph_colors[glyph],
-	                  look->glyph[glyph], NULL };
+	                  look->glyph[glyph], NULL, keys[glyph], 0 };
 }
 
 static void draw_bar(const detail_look *look)
@@ -1267,7 +1271,8 @@ static void draw_bar(const detail_look *look)
 				if (look->bio) {
 					hints[n++] = (ui_hint){ &letter_text[GLYPH_DPAD],
 					                        &hint_scroll, 0,
-					                        look->glyph[GLYPH_DPAD], &dpad };
+					                        look->glyph[GLYPH_DPAD], &dpad,
+					                        KEY_DUP, KEY_DDOWN };
 					hints[n++] = hint(GLYPH_A, &hint_close, look);
 					hints[n++] = hint(GLYPH_B, &hint_close, look);
 				} else {

@@ -635,12 +635,17 @@ static void draw_hints(void)
 	}
 	ui_rect bar = login_hints_rect();
 	login_hints_fit(glyph_w, label_w, count, HINTS_W, show);
+	static const u32 keys[GLYPH_COUNT] = {
+		[GLYPH_A] = KEY_A, [GLYPH_B] = KEY_B, [GLYPH_Y] = KEY_Y,
+		[GLYPH_START] = KEY_START, [GLYPH_SELECT] = KEY_SELECT,
+	};
 	ui_hint hints[4];
 	for (int i = 0; i < count; i++)
 		hints[i] = (ui_hint){ &letter_text[glyphs[i]],
 		                      show[i] ? labels[i] : NULL,
 		                      glyph_colors[glyphs[i]],
-		                      press_down(&press_glyph[glyphs[i]]), NULL };
+		                      press_down(&press_glyph[glyphs[i]]), NULL,
+		                      keys[glyphs[i]], 0 };
 	ui_button_bar(bar, hints, count);
 	/* No status before the session: its slot is bar too. */
 	ui_scene(GFX_FULL);

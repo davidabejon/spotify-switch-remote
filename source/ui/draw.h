@@ -86,13 +86,18 @@ typedef struct {
 	bool inverted;  /* the button is held (6.5) */
 	/* Not NULL: a D-pad glyph with this icon instead of the letter. */
 	const C2D_Image *icon;
+	/* What touching it presses; key2 for the D-pad's two ways, left or
+	 * up in `key` and right or down in `key2`. */
+	u32 key, key2;
 } ui_hint;
 
 /* The button bar (5.6): a `capa` strip across the whole canvas with the
  * actions from its left margin, within HINTS_W; the status slot is left
- * unpainted. Call it in the panel's scene. Glyphs are hidden in touch
- * mode. An action whose label is NULL shows its glyph
- * alone, for a bar that would not fit otherwise. */
+ * unpainted. Call it in the panel's scene. Every action is also a touch
+ * target that presses its key; in touch mode it is drawn as a button, with
+ * no glyph, and a D-pad's as its two arrows around the label. An action
+ * whose label is NULL shows its glyph alone, for a bar that would not fit
+ * otherwise. */
 void ui_button_bar(ui_rect bar, const ui_hint *hints, int count);
 /* The same with the last `trailing` actions against the right margin:
  * an action that comes and goes with what is on screen keeps its place. */

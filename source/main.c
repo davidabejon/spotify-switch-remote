@@ -491,6 +491,32 @@ static void lyrics_press(void)
 		view_player_notice(says[notice], notice == LYRICS_SAY_SEARCHING);
 }
 
+/* Plain lyrics scroll under a finger too: a drag over the cover moves them
+ * a line every LYRICS_DRAG_STEP. */
+#define LYRICS_DRAG_STEP 16
+
+static void lyrics_drag(u32 down, u32 held)
+{
+	static int from = -1;
+	if (!(held & KEY_TOUCH) ||
+	    !lyrics_shows(lyrics_wanted, lyrics_setting, lyrics_feed_state())) {
+		from = -1;
+		return;
+	}
+	touchPosition pos;
+	hidTouchRead(&pos);
+	/* The ficha's column is left of the panel: its x reads negative. */
+	if (down & KEY_TOUCH)
+		from = pos.px < 0 && pos.py >= FICHA_TOP &&
+		       pos.py < FICHA_TOP + ART_BIG ? pos.py : -1;
+	if (from < 0)
+		return;
+	for (; pos.py - from >= LYRICS_DRAG_STEP; from += LYRICS_DRAG_STEP)
+		top_lyrics_scroll(-1);
+	for (; from - pos.py >= LYRICS_DRAG_STEP; from -= LYRICS_DRAG_STEP)
+		top_lyrics_scroll(1);
+}
+
 /* The queue as it is now, to its page. */
 static void queue_view_sync(void)
 {
@@ -570,6 +596,8 @@ static void settings_refresh(const player_info *info)
 	/* Deleting the searches asks twice, when there are any. */
 	view_settings_set_value(SETTINGS_ID_CLEAR_SEARCHES,
 	                        recent_searches.count > 0);
+	/* Leaving asks twice. */
+	view_settings_set_value(SETTINGS_ID_EXIT, 1);
 	update_refresh_settings();
 }
 
@@ -1911,6 +1939,7 @@ static tabs_exit run_tabs(spotify_session *session, bool still_offline)
 			    lyrics_shows(lyrics_wanted, lyrics_setting,
 			                 lyrics_feed_state()))
 				top_lyrics_scroll((down & KEY_CPAD_UP) ? -1 : 1);
+			lyrics_drag(down, held);
 			switch (view_player_update(down)) {
 			case PLAYER_ACTION_TOGGLE:
 				player_toggle();
@@ -2009,6 +2038,8 @@ static tabs_exit run_tabs(spotify_session *session, bool still_offline)
 				}
 				if (ev.id == SETTINGS_ID_PAIR)
 					return TABS_PAIR;
+				if (ev.id == SETTINGS_ID_EXIT)
+					return TABS_EXIT;
 				if (ev.id == SETTINGS_ID_CLEAR_SEARCHES)
 					recent_clear();
 				if (ev.id == SETTINGS_ID_UPDATE_CHECK)

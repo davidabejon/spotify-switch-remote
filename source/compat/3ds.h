@@ -191,6 +191,11 @@ bool nx_keyboard(const char *hint, char *out, size_t size);
 bool nx_battery(int *percent, bool *charging);
 /* The last input was a finger: button glyphs are hidden. */
 bool nx_touch_mode(void);
+/* Areas of the canvas, in units, that press a button when touched (the
+ * button bar's actions): the finger reads as that key, not as KEY_TOUCH.
+ * Each frame drawn registers its own after clearing the last ones. */
+void nx_hint_clear(void);
+void nx_hint_add(int x, int y, int w, int h, u32 key);
 /* While music plays the console neither dims nor sleeps on its own. */
 void nx_media_playing(bool playing);
 /* True once after waking from sleep, and after coming back to the app. */

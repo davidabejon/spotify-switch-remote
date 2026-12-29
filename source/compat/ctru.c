@@ -441,6 +441,38 @@ static touchPosition touch_at;
 static bool touch_mode;
 static u32 repeat_delay = 18, repeat_interval = 6, repeat_frames;
 
+#define HINT_MAX 12
+static struct { s16 x, y, w, h; u32 key; } hint_area[HINT_MAX];
+static int hint_count;
+/* The key the finger down holds, 0 when it began elsewhere. */
+static u32 hint_key;
+static bool finger_down;
+
+void nx_hint_clear(void)
+{
+	hint_count = 0;
+}
+
+void nx_hint_add(int x, int y, int w, int h, u32 key)
+{
+	if (key && hint_count < HINT_MAX) {
+		hint_area[hint_count].x = (s16)x;
+		hint_area[hint_count].y = (s16)y;
+		hint_area[hint_count].w = (s16)w;
+		hint_area[hint_count].h = (s16)h;
+		hint_area[hint_count++].key = key;
+	}
+}
+
+static u32 hint_at(int x, int y)
+{
+	for (int i = 0; i < hint_count; i++)
+		if (x >= hint_area[i].x && x < hint_area[i].x + hint_area[i].w &&
+		    y >= hint_area[i].y && y < hint_area[i].y + hint_area[i].h)
+			return hint_area[i].key;
+	return 0;
+}
+
 static u32 map_buttons(u64 k)
 {
 	static const struct { u64 nx; u32 ctru; } map[] = {
@@ -481,13 +513,24 @@ void hidScanInput(void)
 	u32 now = map_buttons(padGetButtons(&pad));
 	HidTouchScreenState state = {0};
 	if (hidGetTouchScreenStates(&state, 1) && state.count > 0) {
-		now |= KEY_TOUCH;
 		/* 1280x720 touch panel over a 640x360 canvas in units. */
-		touch_at.px = (s16)((int)state.touches[0].x / 2 - PANEL_ORIGIN_X);
-		touch_at.py = (s16)(state.touches[0].y / 2);
+		int x = (int)state.touches[0].x / 2;
+		int y = (int)state.touches[0].y / 2;
+		if (!finger_down)
+			hint_key = hint_at(x, y);
+		finger_down = true;
+		if (hint_key) {
+			now |= hint_key;
+		} else {
+			now |= KEY_TOUCH;
+			touch_at.px = (s16)(x - PANEL_ORIGIN_X);
+			touch_at.py = (s16)y;
+		}
 		touch_mode = true;
-	} else if (now) {
-		touch_mode = false;
+	} else {
+		finger_down = false;
+		if (now)
+			touch_mode = false;
 	}
 	down = now & ~held;
 	up = held & ~now;
