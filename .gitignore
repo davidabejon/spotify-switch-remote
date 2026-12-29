@@ -16,9 +16,6 @@ devkitpro/
 DEVKITPRO/
 DEVKITARM/
 
-# Plutonium
-plutonium/
-Plutonium/
 *.nro
 *.nacp
 
@@ -50,3 +47,11 @@ temp/
 # Environment
 .env
 .env.local
+
+# Downloaded by tools/fetch_deps.py
+source/deps/mbedtls/
+source/deps/stb_vorbis.*
+source/deps/qrcodegen.*
+
+# Python
+__pycache__/
