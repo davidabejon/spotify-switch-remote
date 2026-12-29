@@ -370,10 +370,13 @@ static void player_begin_audio(void)
 	prepare_reap();
 	if (rc != 0) {
 		/* 0x0001: Spotify withholds every key from some accounts, newer
-		 * ones apparently (librespot#1649). Said plainly, not as a code. */
-		if (rc == AP_KEY_REFUSED && key_code == AP_KEY_REFUSED_ACCOUNT_CODE)
+		 * ones apparently (librespot#1649). Said plainly, not as a code.
+		 * The next track would be refused too: the queue does not go on
+		 * by itself, and the message stays to be read. */
+		if (rc == AP_KEY_REFUSED && key_code == AP_KEY_REFUSED_ACCOUNT_CODE) {
 			player_fail_id(STR_ERR_KEY_REFUSED_ACCOUNT);
-		else if (error_id != STR_COUNT)
+			fail_streak = PLAYER_FAILS_MAX;
+		} else if (error_id != STR_COUNT)
 			player_fail_id(error_id);
 		else if (error[0])
 			player_fail(error);
