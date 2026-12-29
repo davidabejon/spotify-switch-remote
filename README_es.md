@@ -103,6 +103,4 @@ docs/STYLES.md    guía de estilo visual
 ## Licencia y créditos
 
 - Apache License 2.0, ver [LICENSE](LICENSE). Autor: David Abejón.
-- Port de [3DSpotify](https://github.com/davidabejon/3DSpotify), que parte de
-  [SpotiBacan](https://github.com/ohquebacan/spotibacan) de
-  [ohquebacan](https://github.com/ohquebacan). Ver [NOTICE](NOTICE).
+- Basado en [3DSpotify](https://github.com/davidabejon/3DSpotify). Ver [NOTICE](NOTICE).

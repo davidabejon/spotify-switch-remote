@@ -101,6 +101,4 @@ docs/STYLES.md    visual style guide (Spanish)
 ## License and credits
 
 - Apache License 2.0, see [LICENSE](LICENSE). Author: David Abejón.
-- Ported from [3DSpotify](https://github.com/davidabejon/3DSpotify), which builds
-  on [SpotiBacan](https://github.com/ohquebacan/spotibacan) by
-  [ohquebacan](https://github.com/ohquebacan). See [NOTICE](NOTICE).
+- Based on [3DSpotify](https://github.com/davidabejon/3DSpotify). See [NOTICE](NOTICE).

@@ -21,7 +21,7 @@
  * of the language tables (lang.h). The order is the rows'. */
 static const char *const credit_values[ABOUT_ROWS] = {
 	"David Abej\xc3\xb3n",
-	"SpotiBacan (ohquebacan)",
+	"3DSpotify",
 	"QR Code generator, Nayuki (MIT)",
 	"Apache License 2.0",
 };
