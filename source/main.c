@@ -970,7 +970,10 @@ static bool good_news(str_id said)
 /* X on the Playing tab: the track that plays, kept on the SD card. */
 static void download_playing(void)
 {
-	const sp_track *t = now_track();
+	/* Another device's track is kept once it is named: until then it has
+	 * no title, artist or length. */
+	const sp_track *t = remote_active() ? remote_now_named()
+	                                    : player_track();
 	if (!t)
 		return;
 	str_id said = download_track(t);

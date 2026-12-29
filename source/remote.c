@@ -11,6 +11,7 @@
 #include "remote_mode_logic.h"
 #include "settings_model.h"
 #include "spclient.h"
+#include "tls.h"
 #include "worker.h"
 
 #include <3ds.h>
@@ -54,7 +55,8 @@ static sp_track list[LIST_MAX];
 static bool named[LIST_MAX];
 static int list_count;
 static int list_order[LIST_MAX];
-static unsigned serial, revision;
+/* Apart from the player's own count: the screens compare the two. */
+static unsigned serial = 1u << 31, revision;
 static queue_origin origin = { .kind = ORIGIN_LIST };
 static bool stale;                  /* the list is to be built again */
 
@@ -515,6 +517,9 @@ static void leave(void)
 	busy_until = 0;
 	target[0] = target_name[0] = '\0';
 	list_count = 0;
+	/* The queue's page showed the device's: not left open over this
+	 * console's, which may be empty. */
+	queue_open = false;
 	serial++;
 }
 
@@ -720,6 +725,10 @@ void remote_stop_dealer(void)
 	leaving_until = 0;
 	if (active)
 		leave();
+	/* Only a registered one has a goodbye to send. One still connecting
+	 * would hold the exit until its requests time out. */
+	if (dealer_get_state() != DEALER_READY)
+		tls_set_abort(true);
 	dealer_join();
 	forget_cluster();
 }
