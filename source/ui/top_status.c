@@ -169,9 +169,10 @@ static void draw_wifi(status_wifi wifi, int x)
 void top_status_draw(void)
 {
 	ensure_parsed();
-	/* Over the button bar's own panel, under its top edge. */
-	ui_fill((ui_rect){ STATUS_X, STATUS_Y + OUTLINE_W, STATUS_W,
-	                   STATUS_H - OUTLINE_W }, COL_CAPA);
+	/* The button bar leaves this slot alone: its panel and top edge. */
+	ui_fill((ui_rect){ STATUS_X, STATUS_Y, STATUS_W, STATUS_H }, COL_CAPA);
+	ui_fill((ui_rect){ STATUS_X, STATUS_Y, STATUS_W, OUTLINE_W },
+	        COL_TINTA);
 
 	int w[E_COUNT] = { 0 }, x[E_COUNT];
 	if (current.hour >= 0)
