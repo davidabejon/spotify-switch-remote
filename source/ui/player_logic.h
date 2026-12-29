@@ -6,8 +6,8 @@
  *   tabs        0..32    the tab bar (tabs_logic.h)
  *   cover      44..236   where every screen has it, drawn with the ficha
  *   up next    44..138   right of it: the next UPNEXT_ROWS tracks
- *   title     152..200   right of the cover, a link, the largest text
- *   artist    200..236   and album, links, level with the cover's bottom
+ *   title     162..204   right of the cover, a link, the largest text
+ *   artist    204..236   and album, links, level with the cover's bottom
  *   progress  238..270   elapsed, the bar, duration, across the canvas
  *   transport 276..324   download; shuffle, previous, play, next, repeat,
  *                        centred; lyrics and queue
@@ -103,13 +103,13 @@ static inline bool player_links_enabled(player_phase phase)
 }
 
 /* The sizes of the track's three lines (theme.h's are for the lists). */
-#define TXT_PLAYER_TITLE  1.35f
-#define TXT_PLAYER_ARTIST 0.85f
-#define TXT_PLAYER_ALBUM  0.85f
+#define TXT_PLAYER_TITLE  1.15f
+#define TXT_PLAYER_ARTIST 0.70f
+#define TXT_PLAYER_ALBUM  0.70f
 
 /* The height of the title's row and of the artist's and album's. */
-#define PLAYER_TITLE_H 48
-#define PLAYER_SECOND_H 36
+#define PLAYER_TITLE_H 42
+#define PLAYER_SECOND_H 32
 
 #define PLAYER_QUEUE_W 104
 #define PLAYER_LYRICS_W 64
