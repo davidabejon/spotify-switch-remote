@@ -75,7 +75,7 @@ static void parse(const settings_top_info *info)
 	}
 	/* The version and the author (7.4). */
 	char foot[96];
-	snprintf(foot, sizeof(foot), "v%s - David Abej\xc3\xb3n",
+	snprintf(foot, sizeof(foot), "%s - David Abej\xc3\xb3n",
 	         update_installed());
 	ui_parse_fitted(&foot_text, text_buf, measure_buf, foot, TXT_META, w);
 	parsed = *info;
