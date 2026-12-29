@@ -384,9 +384,9 @@ Result ctru_socInit(u32 *buffer, u32 size)
 	(void)buffer;
 	(void)size;
 	/* The default has 3 BSD sessions; the app's threads (player, loader,
-	 * covers, downloads) each block in one at a time. */
+	 * covers, downloads, the dealer's socket) each block in one at a time. */
 	SocketInitConfig cfg = *socketGetDefaultInitConfig();
-	cfg.num_bsd_sessions = 8;
+	cfg.num_bsd_sessions = 10;
 	cfg.sb_efficiency = 8;
 	return socketInitialize(&cfg);
 }

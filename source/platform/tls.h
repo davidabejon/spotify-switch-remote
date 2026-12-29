@@ -56,7 +56,10 @@ int  tls_anchor_count(void);
  * SOC may retain EINPROGRESS in SO_ERROR after reporting POLLOUT.
  * A timed-out DNS lookup cannot be cancelled by SOC;
  * new connections fail while it is still pending, rather than spawning threads.
- * Calls to this module must be serialized.
+ *
+ * Threads: after tls_global_init(), several threads may connect and use
+ * connections at once (the DRBG, the trust anchors and the ticket cache are
+ * locked). One connection belongs to one thread at a time.
  *
  * A cached session is offered to the server, which may reject it and perform
  * a full handshake. stats->resumed reports confirmed TLS 1.2 resumption only. */
@@ -66,6 +69,11 @@ tls_conn *tls_connect(const char *host, u16 port, int timeout_ms,
 int  tls_write(tls_conn *c, const void *buf, size_t len);   /* writes all of it */
 int  tls_read(tls_conn *c, void *buf, size_t len);          /* 0 = closed */
 void tls_close(tls_conn *c);
+
+/* For a connection that idles: waits up to `timeout_ms` for something to
+ * read. 1 when tls_read has data (or the end) to take, 0 when nothing came,
+ * -1 on a socket error or tls_set_abort. */
+int  tls_poll(tls_conn *c, int timeout_ms);
 
 /* SOC's real hangup bit. libctru's <poll.h> defines POLLHUP as 0x04 and marks
  * it "unknown ???"; SOC (and Azahar, which mirrors it) reports a peer's close

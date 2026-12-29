@@ -67,4 +67,8 @@ $(BUILD)/%.o: %.c
 clean:
 	rm -rf $(BUILD) $(TARGET).nro $(TARGET).elf $(TARGET).nacp
 
+# mbedTLS's headers are -isystem, so -MMD never lists its configuration, and
+# a change to it moves the layout of its structs.
+$(OFILES): source/platform/mbedtls_config_switch.h source/platform/threading_alt.h
+
 -include $(OFILES:.o=.d)

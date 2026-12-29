@@ -202,14 +202,15 @@ bool http_take_rejected(void)
 	return true;
 }
 
-static void note_status(const char *bearer, int status)
+void http_note_status(const char *bearer, int status)
 {
 	if (status == 401 && bearer && token_tag(bearer) == watched_tag)
 		rejected = true;
 }
 
-/* Set for the next request only; the CDN is the only caller that needs it. */
-static size_t pending_range;
+/* Set for the next request only; the CDN is the only caller that needs it.
+ * Per thread: requests run on several at once. */
+static __thread size_t pending_range;
 
 /* Whether `lines` sets `name` itself, anchored to a line start. */
 static bool sets_header(const char *lines, const char *name)
@@ -304,7 +305,7 @@ int http_request_ex(const char *host, const char *path, const char *method,
 	}
 	int rc = finish(c, limit, out);
 	if (rc == 0)
-		note_status(bearer, out->status);
+		http_note_status(bearer, out->status);
 	return rc;
 }
 
@@ -888,7 +889,7 @@ int http_session_request_ex(http_session *s, const char *path,
 	bool stale = false;
 	if (sess_attempt(s, path, method, bearer, ctype, accept, extra, body,
 	                 len, limit, out, &stale) == 0) {
-		note_status(bearer, out->status);
+		http_note_status(bearer, out->status);
 		return 0;
 	}
 	if (!stale)
@@ -900,7 +901,7 @@ int http_session_request_ex(http_session *s, const char *path,
 	memset(out, 0, sizeof(*out));
 	if (sess_attempt(s, path, method, bearer, ctype, accept, extra, body,
 	                 len, limit, out, &stale) == 0) {
-		note_status(bearer, out->status);
+		http_note_status(bearer, out->status);
 		return 0;
 	}
 	return -1;
