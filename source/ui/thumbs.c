@@ -1,5 +1,6 @@
 #include "thumbs.h"
 
+#include "app.h"
 #include "art_cache.h"
 #include "art_url.h"
 #include "dl_store.h"
@@ -146,6 +147,9 @@ static bool fetch(http_session **session, const char *url, u8 *texels,
 		if (ok)
 			return true;
 	}
+	/* Offline, only what is on the card or in the cache. */
+	if (!net_online)
+		return false;
 	if (!*session)
 		*session = http_session_open(ART_HOST);
 	if (!*session)

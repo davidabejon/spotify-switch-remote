@@ -18,10 +18,9 @@ void top_lyrics_exit(void);
 /* Once per frame. `doc` is the current track's lyrics, NULL with none
  * (the screen goes back to the cover at once); it must stay valid until the
  * next call, and `serial` changes with every document. `on`: whether they
- * are wanted; a change fades between the cover and them. `bar` is unused:
- * the status bar is not over this column. */
+ * are wanted; a change fades between the cover and them. */
 void top_lyrics_set(const lyrics_doc *doc, unsigned serial,
-                    uint32_t position_ms, bool bar, bool on);
+                    uint32_t position_ms, bool on);
 
 /* Whether they take the screen: wanted, or still fading out. */
 bool top_lyrics_visible(void);

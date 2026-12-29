@@ -19,7 +19,7 @@
 #define MEASURE_GLYPHS TEXT_WRAP_LINE_MAX
 
 static C2D_TextBuf text_buf, measure_buf;
-static C2D_Text title_text, label_text, value_text;
+static C2D_Text label_text;
 static C2D_Text desc_text[SETTINGS_TOP_DESC_LINES];
 static int desc_count;
 static C2D_Text foot_text;
@@ -59,19 +59,14 @@ static void parse(const settings_top_info *info)
 {
 	int w = settings_top_text_w();
 	C2D_TextBufClear(text_buf);
-	ui_parse_fitted(&title_text, text_buf, measure_buf,
-	                info->title < STR_COUNT ? tr(info->title) : "",
-	                TXT_TITULO, w);
 	ui_parse_fitted(&label_text, text_buf, measure_buf, info->label,
 	                TXT_CABEZA, w);
-	ui_parse_fitted(&value_text, text_buf, measure_buf, info->value,
-	                TXT_CUERPO, w);
 	desc_count = 0;
 	if (info->desc < STR_COUNT) {
 		/* Written to fit three lines; one that does not ends in "...". */
 		static char lines[SETTINGS_TOP_DESC_LINES][TEXT_WRAP_LINE_MAX];
 		desc_count = text_wrap(tr(info->desc), (float)w,
-		                       settings_top_desc_lines(info->value[0] != 0),
+		                       SETTINGS_TOP_DESC_LINES,
 		                       measure_body, NULL, lines);
 		for (int i = 0; i < desc_count; i++) {
 			ui_parse(&desc_text[i], text_buf, lines[i]);
@@ -106,18 +101,16 @@ void top_settings_draw(void)
 
 	ui_panel(settings_top_panel_rect());
 	int x = settings_top_text_x();
-	ui_text(&title_text, x, settings_top_title_cy(), TXT_TITULO, COL_TEXTO);
-	ui_fill(settings_top_rule_rect(), COL_CAPA_LUZ);
-	bool value = info.value[0] != 0;
+	/* The focused row's name and what it does. The page's name and the
+	 * row's value are on the panel already. */
 	if (info.label[0])
-		ui_text(&label_text, x, settings_top_label_cy(), TXT_CABEZA,
+		ui_text(&label_text, x, settings_top_title_cy(), TXT_CABEZA,
 		        COL_TEXTO);
-	if (value)
-		ui_text(&value_text, x, settings_top_value_cy(), TXT_CUERPO,
-		        COL_CLOROFILA);
+	ui_fill(settings_top_rule_rect(), COL_CAPA_LUZ);
 	for (int i = 0; i < desc_count; i++)
-		ui_text(&desc_text[i], x, settings_top_desc_cy(value, i), TXT_CUERPO,
-		        COL_TEXTO_2);
+		ui_text(&desc_text[i], x,
+		        settings_top_label_cy() + i * SETTINGS_TOP_LINE_H,
+		        TXT_CUERPO, COL_TEXTO_2);
 	ui_text(&foot_text, x, settings_top_foot_cy(), TXT_META, COL_TEXTO_2);
 
 	drawn = info;

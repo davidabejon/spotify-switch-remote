@@ -296,7 +296,10 @@ bool osIsHeadsetConnected(void)
 {
 	static int ready = -1;
 	if (ready < 0)
-		ready = R_SUCCEEDED(audctlInitialize());
+		/* Not asked outside Atmosphere, as on an emulator: Ryujinx
+		 * does not implement audctl and stops the app. */
+		ready = hosversionIsAtmosphere() &&
+		        R_SUCCEEDED(audctlInitialize());
 	if (!ready)
 		return false;
 	AudioTarget target = AudioTarget_Invalid;

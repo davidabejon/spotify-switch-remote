@@ -35,6 +35,13 @@ static inline ui_rect now_art_rect(void)
 	return now_cover_rect(FICHA_TOP, ART_SIZE);
 }
 
+/* The Playing tab's cover, alone in the column: its full width, centred in
+ * its height. The title, the times and the bar are the panel's. */
+static inline ui_rect now_big_art_rect(void)
+{
+	return now_cover_rect((FICHA_TOP + FICHA_BOTTOM - ART_BIG) / 2, ART_BIG);
+}
+
 /* The progress bar, as wide as the cover, over the times at the column's
  * foot; `meta_h` is t_meta's line. */
 static inline ui_rect now_progress_rect(int meta_h)

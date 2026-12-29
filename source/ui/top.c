@@ -34,9 +34,6 @@ static bool spinning;
 static int spinner_frames;
 static bool drawn_spinning;
 static int drawn_step;
-/* The status bar: whether it shows, and whether it did when last
- * drawn. */
-static bool bar_on, drawn_bar_on;
 
 static int spinner_step(void)
 {
@@ -89,13 +86,6 @@ void top_set_account(const about_account *acc, artwork_state *art)
 	account_art = art;
 }
 
-void top_set_status_bar(bool on)
-{
-	bar_on = on;
-	if (on)
-		top_status_invalidate();
-}
-
 void top_set_status(const status_sample *s)
 {
 	top_status_set(s);
@@ -132,19 +122,28 @@ static top_mode current_mode(app_tab tab)
 	return top_mode_with_lyrics(mode, lyrics_on);
 }
 
+/* While a track loads on the player, its panel shows the loading bars: the
+ * column does not add a second indicator. */
+static bool spinner_shows(top_mode mode)
+{
+	return spinning && !(phase == PLAYER_PHASE_LOADING &&
+	                     (mode == TOP_ART_BIG || mode == TOP_LYRICS));
+}
+
 bool top_dirty(app_tab tab, const artwork_state *art)
 {
 	top_mode mode = current_mode(tab);
-	if (!drawn_valid || mode != drawn_mode || bar_on != drawn_bar_on ||
-	    spinning != drawn_spinning ||
-	    (spinning && spinner_step() != drawn_step) ||
+	if (!drawn_valid || mode != drawn_mode ||
+	    spinner_shows(mode) != drawn_spinning ||
+	    (spinner_shows(mode) && spinner_step() != drawn_step) ||
 	    strip_on != drawn_strip_on || (strip_on && top_strip_dirty(&strip)) ||
-	    (bar_on && top_status_dirty()))
+	    top_status_dirty())
 		return true;
 	switch (mode) {
 	case TOP_NOW_CARD:
-	case TOP_ART_BIG:
 		return top_now_dirty(art);
+	case TOP_ART_BIG:
+		return artwork_dirty(art);
 	case TOP_LYRICS:
 		return top_lyrics_dirty(art);
 	case TOP_DETAIL:
@@ -174,8 +173,10 @@ void top_draw(app_tab tab, artwork_state *art)
 	top_mode mode = current_mode(tab);
 	switch (mode) {
 	case TOP_NOW_CARD:
-	case TOP_ART_BIG:
 		top_now_draw(art);
+		break;
+	case TOP_ART_BIG:
+		top_now_draw_cover(art);
 		break;
 	case TOP_LYRICS:
 		top_lyrics_draw(art);
@@ -207,20 +208,20 @@ void top_draw(app_tab tab, artwork_state *art)
 		top_strip_draw(&strip);
 	drawn_strip_on = strip_on;
 	/* Over whatever is in the column, on any tab. */
-	if (spinning)
-		ui_spinner(SCREEN_TOP_W / 2, FICHA_TOP + ART_SIZE / 2,
+	if (spinner_shows(mode))
+		ui_spinner(SCREEN_TOP_W / 2,
+		           mode == TOP_ART_BIG || mode == TOP_LYRICS
+		           ? (FICHA_TOP + FICHA_BOTTOM) / 2
+		           : FICHA_TOP + ART_SIZE / 2,
 		           spinner_step());
-	drawn_spinning = spinning;
+	drawn_spinning = spinner_shows(mode);
 	drawn_step = spinner_step();
 	drawn_mode = mode;
-	drawn_bar_on = bar_on;
 	drawn_valid = true;
 }
 
 void top_status_bar_draw(void)
 {
-	if (!bar_on)
-		return;
 	ui_scene(GFX_FULL);
 	top_status_draw();
 }

@@ -1,5 +1,6 @@
 #include "artwork.h"
 
+#include "app.h"
 #include "art_cache.h"
 #include "art_cache_logic.h"
 #include "art_url.h"
@@ -82,7 +83,8 @@ static void artwork_worker(void *arg)
 			art_cache_put(artwork->url, kept, cached_len);
 		free(kept);
 	}
-	if (!ok) {
+	/* Offline, only what is on the card or in the cache. */
+	if (!ok && net_online) {
 		http_reply reply = {0};
 		int rc = http_get_url(artwork->url, ARTWORK_MAX_BYTES, &reply);
 		if (rc == 0 && reply.status == 200 &&

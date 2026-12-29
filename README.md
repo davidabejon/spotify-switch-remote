@@ -47,7 +47,8 @@ or scan the QR. The credential is saved on the SD card.
 - **Home:** Liked Songs, your downloads and your recent playlists.
 - **Search:** songs, artists, albums and playlists.
 - **Playing:** controls, seeking, volume, shuffle, repeat, queue and lyrics.
-- **Downloads and offline mode.** Downloads stay encrypted and only play on the
+- **Downloads and offline mode.** Once offline, the app stays offline, after a
+  restart too, until you press **Retry connection**. Downloads stay encrypted and only play on the
   console and account that made them.
 - English and Spanish.
 

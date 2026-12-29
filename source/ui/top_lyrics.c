@@ -166,11 +166,9 @@ bool top_lyrics_visible(void)
 }
 
 void top_lyrics_set(const lyrics_doc *next, unsigned next_serial,
-                    uint32_t position_ms, bool bar, bool on)
+                    uint32_t position_ms, bool on)
 {
 	bool other = next != doc || next_serial != serial;
-	/* The status bar is not over this column. */
-	(void)bar;
 	doc = next;
 	serial = next_serial;
 	/* Another document starts from the cover. */

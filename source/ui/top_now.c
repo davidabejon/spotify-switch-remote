@@ -253,6 +253,11 @@ void top_now_draw_header(artwork_state *art, ui_rect cover,
 		        COL_TEXTO_2);
 }
 
+void top_now_draw_cover(artwork_state *art)
+{
+	artwork_draw_or(art, now_big_art_rect(), ART_SHADOW_OFF, ICON_NOTE);
+}
+
 void top_now_draw(artwork_state *art)
 {
 	ensure_parsed();

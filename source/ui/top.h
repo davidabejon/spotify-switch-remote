@@ -61,10 +61,6 @@ void top_set_lyrics(bool on);
  * top_shows_strip says no. Copied. */
 void top_set_results(const results_strip *strip);
 
-/* Whether the status bar shows (Settings > General, STYLES.md 5.22). A
- * change asks for a frame. */
-void top_set_status_bar(bool on);
-
 /* What the status bar shows (status_logic.h), from main.c's poll while it
  * shows. Copied. */
 void top_set_status(const status_sample *s);
@@ -75,7 +71,7 @@ bool top_dirty(app_tab tab, const artwork_state *art);
 /* The column, on the GFX_TOP scene. */
 void top_draw(app_tab tab, artwork_state *art);
 
-/* The status bar, while it shows: call it after the button bar is drawn.
+/* The status readout: call it after the button bar is drawn.
  * It switches to the GFX_FULL scene. */
 void top_status_bar_draw(void);
 

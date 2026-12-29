@@ -28,6 +28,7 @@ void top_now_invalidate(void);
 /* Only while the card is on screen: reads artwork_dirty, which only
  * drawing clears. */
 bool top_now_dirty(const artwork_state *art);
+void top_now_draw_cover(artwork_state *art);
 void top_now_draw(artwork_state *art);
 
 /* The card's head, shared with the detail card (top_detail.h): the cover

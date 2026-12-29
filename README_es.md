@@ -47,7 +47,8 @@ acepta, o escanea el QR. La credencial se guarda en la SD.
 - **Inicio:** Canciones que te gustan, tus descargas y tus listas recientes.
 - **Búsqueda:** canciones, artistas, álbumes y listas.
 - **Reproducción:** controles, avance, volumen, aleatorio, repetición, cola y letra.
-- **Descargas y modo sin conexión.** Las descargas quedan cifradas y solo suenan
+- **Descargas y modo sin conexión.** Una vez sin conexión, la app sigue así,
+  también al reabrirla, hasta que pulses **Reintentar conexión**. Las descargas quedan cifradas y solo suenan
   en la consola y con la cuenta que las hizo.
 - Español e inglés.
 

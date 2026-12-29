@@ -34,6 +34,7 @@
 #include "token_logic.h"
 #include "top.h"
 #include "top_logic.h"
+#include "top_status.h"
 #include "top_update.h"
 #include "update.h"
 #include "ui.h"
@@ -254,40 +255,14 @@ static void autosync_init(void)
 	view_settings_set_value(SETTINGS_ID_AUTOSYNC, autosync_on);
 }
 
-/* Settings: the status bar in the ficha column (STYLES.md 5.22), and when
- * the console is read for it next (osGetTime). Hidden, nothing is read. */
-static bool status_bar_on = true;
+/* When the console is read for the status readout next (osGetTime). */
 static u64 status_next;
-
-/* Shown unless switched off. */
-static void status_bar_init(void)
-{
-	char value[4];
-	status_bar_on = !(cfg_get("statusbar", value, sizeof(value)) &&
-	                  strcmp(value, "0") == 0);
-	view_settings_set_value(SETTINGS_ID_STATUS_BAR, status_bar_on);
-	top_set_status_bar(status_bar_on);
-	status_next = 0;
-}
-
-/* The switch in Settings: kept at once, and the ficha column moves under the
- * bar or back at the next frame, which also reads the console for it. */
-static void status_bar_set(bool on)
-{
-	status_bar_on = on;
-	cfg_set_async("statusbar", on ? "1" : "0");
-	view_settings_set_value(SETTINGS_ID_STATUS_BAR, on);
-	top_set_status_bar(on);
-	status_next = 0;
-}
 
 /* Once per frame with the tabs: while the bar shows,
  * reads the console once a second (STATUS_POLL_MS) for it. top_status.h
  * asks for a frame only when what it draws changes. */
 static void status_poll(void)
 {
-	if (!status_bar_on)
-		return;
 	u64 now = osGetTime();
 	if (now < status_next)
 		return;
@@ -495,7 +470,6 @@ static void lyrics_sync(void)
 	top_lyrics_set(doc, lyrics_feed_serial(),
 	               player_phase_now() == PLAYER_PHASE_FINISHED
 	               ? UINT32_MAX - 1 : player_position_ms(),
-	               status_bar_on,
 	               lyrics_shows(lyrics_wanted, lyrics_setting,
 	                            lyrics_feed_state()));
 	top_set_lyrics(top_lyrics_visible());
@@ -614,8 +588,10 @@ void frame(void)
 	bool tabs = active_view == VIEW_TABS;
 	int screen = tabs ? 1 + (int)active_tab : 0;
 	bool changed;
+	status_poll();
 	if (!tabs) {
 		changed = view_login_dirty();
+		changed |= top_status_dirty();
 	} else {
 		player_info info = player_snapshot();
 		view_player_set(&info);
@@ -635,7 +611,6 @@ void frame(void)
 		                 : view_settings_in_updates() ? TOP_SETTINGS_UPDATES
 		                 : TOP_SETTINGS_PAGE);
 		settings_refresh(&info);
-		status_poll();
 		update_badge();
 		announce_tick();
 		changed = tabbar_dirty() || top_dirty(active_tab, &cover_art) ||
@@ -703,8 +678,7 @@ void frame(void)
 		tabbar_draw();
 	}
 	/* Last: it sits at the right end of the button bar, over it. */
-	if (tabs)
-		top_status_bar_draw();
+	top_status_bar_draw();
 	ui_end();
 	drawn_screen = screen;
 }
@@ -1567,9 +1541,6 @@ static void apply_setting(settings_id id, int value)
 	case SETTINGS_ID_SLEEP_TIMER:
 		sleep_timer_set(value);
 		break;
-	case SETTINGS_ID_STATUS_BAR:
-		status_bar_set(value != 0);
-		break;
 	case SETTINGS_ID_UPDATE_AUTO:
 		update_auto_set(value != 0);
 		break;
@@ -1578,11 +1549,27 @@ static void apply_setting(settings_id id, int value)
 	}
 }
 
+/* Offline stays offline, across restarts too, until the user asks for a
+ * connection ("Retry connection", "Reconnect" or pairing again). */
+static bool offline_remembered(void)
+{
+	char value[4];
+	return cfg_get("offline", value, sizeof(value)) &&
+	       strcmp(value, "1") == 0;
+}
+
+static void offline_remember(bool on)
+{
+	if (on != offline_remembered())
+		cfg_set_async("offline", on ? "1" : "0");
+}
+
 /* Connected from the tabs: what an online start does, without stopping
  * what plays. */
 static void go_online(spotify_session *session)
 {
 	net_online = true;
+	offline_remember(false);
 	http_watch_bearer(session->library_token);
 	library_token_reset();
 	tabbar_set_offline(false);
@@ -1608,6 +1595,7 @@ static void go_offline(spotify_session *session)
 {
 	session_set_offline(session);
 	net_online = false;
+	offline_remember(true);
 	player_give_up();
 	tabbar_set_offline(true);
 	view_home_set_offline(true);
@@ -2273,7 +2261,6 @@ int main(int argc, char **argv)
 	lyrics_init();
 	repeat_init();
 	autosync_init();
-	status_bar_init();
 	sound_init();
 	start_tab_init();
 	idle_init();
@@ -2334,8 +2321,10 @@ int main(int argc, char **argv)
 	for (;;) {
 		login_result login_state;
 		if (!force_pair && credential_stored() &&
-		    (!net_ready || wifi_down())) {
-			/* No Wi-Fi: straight to the downloads, no timeouts. */
+		    (!net_ready || wifi_down() ||
+		     (!reconnecting && offline_remembered()))) {
+			/* No Wi-Fi, or offline when last used: straight to the
+			 * downloads, without touching the network. */
 			login_state = LOGIN_OFFLINE;
 		} else {
 			login_state = run_login(force_pair, &session, &error);
@@ -2347,6 +2336,7 @@ int main(int argc, char **argv)
 		if (login_state == LOGIN_QUIT)
 			goto done;
 		if (login_state == LOGIN_READY || login_state == LOGIN_OFFLINE) {
+			offline_remember(login_state == LOGIN_OFFLINE);
 			if (login_state == LOGIN_OFFLINE) {
 				offline_session(&session);
 			} else {
@@ -2368,6 +2358,8 @@ int main(int argc, char **argv)
 		} else {
 			reconnecting = false;
 			secure_clear(&session, sizeof(session));
+			/* Retrying from the error screen means connecting. */
+			offline_remember(false);
 			login_action choice = run_error(&error, false);
 			if (choice == LOGIN_ACTION_EXIT)
 				goto done;

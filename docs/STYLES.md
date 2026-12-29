@@ -144,6 +144,9 @@ Es la medida de la 3DS multiplicada por 3.
 
 - Las dos columnas son fijas en todas las pestañas. La ficha muestra el logotipo, lo que
   suena o la ficha de lo que está en foco.
+- Nada se muestra dos veces: lo que el panel ya enseña (título, progreso, nombre de página,
+  valor de un ajuste) no se repite en la ficha, ni hay dos indicadores de carga.
+- El estado (hora, Wi-Fi, batería) se ve siempre, en todas las pantallas; no se puede ocultar.
 - La columna izquierda nunca tiene controles.
 
 ### 4.3 Espaciado (unidad 12 px)
@@ -361,7 +364,7 @@ Todas usan el fondo común en degradado.
 | Inicio | Logotipo, o ficha de lo que suena o está en foco | Accesos: me gusta, descargas, listas recientes |
 | Búsqueda | Ficha del resultado en foco | Tipos de resultado, filas y búsquedas recientes |
 | Detalle | Carátula o foto y datos | Lista de canciones o álbumes |
-| Reproducción | Carátula grande (768 px), título y artista; o la letra | Progreso, controles, volumen y cola |
+| Reproducción | Solo la carátula grande (768 px), o la letra | Progreso, controles, volumen y cola |
 | Ajustes | Página y descripción de la fila en foco | Filas de ajuste (§5.4) |
 | Inicio de sesión | Pasos y código (sin pestañas) | QR (§5.10), o aviso y botones si falla |
 
