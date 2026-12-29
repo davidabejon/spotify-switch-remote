@@ -40,6 +40,7 @@
 #include "ui.h"
 #include "ui_font.h"
 #include "view_detail.h"
+#include "view_devices.h"
 #include "view_home.h"
 #include "view_login.h"
 #include "view_player.h"
@@ -53,6 +54,7 @@
 #include "audio.h"
 #include "player.h"
 #include "queue.h"
+#include "remote.h"
 #include "search.h"
 #include "session.h"
 #include "lyrics_feed.h"
@@ -86,6 +88,8 @@ static bool autosync_on;
 static bool autosync_done;
 /* An applet (the keyboard) drew over the screen. */
 static bool screens_lost;
+/* The device picker is open on the Playing tab (view_devices.h). */
+static bool devices_open;
 
 /* Settings: the audio's quality, streamed and downloaded
  * (SETTINGS_QUALITY_*). */
@@ -411,6 +415,11 @@ static u32 keys_down(void)
  * sleeps on its own. */
 static void power_poll(void)
 {
+	/* Another device plays: nothing here keeps the console awake. */
+	if (remote_active()) {
+		nx_media_playing(false);
+		return;
+	}
 	/* After a finished track the queue goes on with its next one, or with
 	 * a radio's next batch once it comes (player_pump). A failed one about
 	 * to be left counts the same. */
@@ -430,7 +439,13 @@ static void power_poll(void)
 static bool queue_showing(void)
 {
 	return active_view == VIEW_TABS && active_tab == TAB_PLAYER &&
-	       queue_open && !details_active(TAB_PLAYER);
+	       queue_open && !devices_open && !details_active(TAB_PLAYER);
+}
+
+/* The track the screens show as playing: the device's while remote. */
+static const sp_track *now_track(void)
+{
+	return remote_active() ? remote_now() : player_track();
 }
 
 /* Lyrics: the setting (on unless turned off), and whether X asked for them
@@ -459,11 +474,16 @@ static void lyrics_set(bool on)
  * the setting off nothing is ever sent. */
 static void lyrics_sync(void)
 {
-	const sp_track *track = lyrics_setting && top_music_on(player_phase_now())
-	                        ? player_track() : NULL;
+	bool remote = remote_active();
+	player_phase phase = !remote ? player_phase_now()
+	                     : remote_now() ? PLAYER_PHASE_PLAYING
+	                                      : PLAYER_PHASE_IDLE;
+	/* Another device's track is asked for once it is named. */
+	const sp_track *track = !lyrics_setting || !top_music_on(phase) ? NULL
+	                        : remote ? remote_now_named()
+	                                 : player_track();
 	/* A track restored from the last session asks too: its words can be
 	 * read before it plays. */
-	player_phase phase = player_phase_now();
 	lyrics_feed_tick(track,
 	                 lyrics_may_ask(lyrics_setting, net_online,
 	                                phase == PLAYER_PHASE_PLAYING ||
@@ -472,7 +492,8 @@ static void lyrics_sync(void)
 	/* The document even with them off: they fade out over it. */
 	const lyrics_doc *doc = lyrics_setting ? lyrics_feed_doc() : NULL;
 	top_lyrics_set(doc, lyrics_feed_serial(),
-	               player_phase_now() == PLAYER_PHASE_FINISHED
+	               remote ? remote_position()
+	               : phase == PLAYER_PHASE_FINISHED
 	               ? UINT32_MAX - 1 : player_position_ms(),
 	               lyrics_shows(lyrics_wanted, lyrics_setting,
 	                            lyrics_feed_state()));
@@ -524,6 +545,12 @@ static void lyrics_drag(u32 down, u32 held)
 /* The queue as it is now, to its page. */
 static void queue_view_sync(void)
 {
+	if (remote_active()) {
+		static queue_info other;
+		remote_queue_info(&other);
+		view_queue_set(&other);
+		return;
+	}
 	view_queue_set(&(queue_info){
 		.tracks = playback_queue,
 		.order = playback_order,
@@ -578,7 +605,7 @@ static void update_badge(void);
 
 /* What Settings' rows summarise, and which of its actions would stop the
  * music, once per frame: compared, so only a change reaches the screen. */
-static void settings_refresh(const player_info *info)
+static void settings_refresh(void)
 {
 	char text[64];
 	int waiting = downloads_waiting();
@@ -592,7 +619,9 @@ static void settings_refresh(const player_info *info)
 	                          !net_online ? tr(STR_DLV_STATE_OFFLINE)
 	                          : account.display_name[0] ? account.display_name
 	                          : account.username);
-	bool music = top_music_on(info->phase);
+	/* This console's own: another device's music goes on whatever is
+	 * done here. */
+	bool music = top_music_on(player_phase_now());
 	/* Offline, reconnecting stays in the tabs and the music plays on. */
 	view_settings_set_value(SETTINGS_ID_RECONNECT, music && net_online);
 	view_settings_set_value(SETTINGS_ID_PAIR, music);
@@ -624,7 +653,8 @@ void frame(void)
 		changed = view_login_dirty();
 		changed |= top_status_dirty();
 	} else {
-		player_info info = player_snapshot();
+		player_info info = remote_active() ? remote_snapshot()
+		                                   : player_snapshot();
 		view_player_set(&info);
 		if (queue_showing())
 			queue_view_sync();
@@ -641,14 +671,14 @@ void frame(void)
 		                 : view_settings_at_root() ? TOP_SETTINGS_ROOT
 		                 : view_settings_in_updates() ? TOP_SETTINGS_UPDATES
 		                 : TOP_SETTINGS_PAGE);
-		settings_refresh(&info);
+		settings_refresh();
 		update_badge();
 		announce_tick();
 		/* Before drawing: a page just shown has its covers at once. */
 		if (active_tab == TAB_PLAYER && !details_active(active_tab)) {
-			if (queue_open)
+			if (queue_showing())
 				view_queue_claim_thumbs();
-			else
+			else if (!devices_open)
 				view_player_claim_thumbs();
 		}
 		changed = tabbar_dirty() || top_dirty(active_tab, &cover_art) ||
@@ -663,7 +693,9 @@ void frame(void)
 			changed |= view_results_dirty();
 			break;
 		case TAB_PLAYER:
-			if (queue_open)
+			if (devices_open)
+				changed |= view_devices_dirty();
+			else if (queue_open)
 				changed |= view_queue_dirty();
 			else
 				changed |= view_player_dirty();
@@ -700,7 +732,9 @@ void frame(void)
 			view_results_draw_bottom();
 			break;
 		case TAB_PLAYER:
-			if (queue_open)
+			if (devices_open)
+				view_devices_draw_bottom();
+			else if (queue_open)
 				view_queue_draw_bottom();
 			else
 				view_player_draw_bottom();
@@ -756,8 +790,12 @@ static void play_from_results(spotify_session *session, int index)
 		return;
 	/* The thumbnails must not compete with the track's preparation
 	 * (STYLES.md 9); they resume, kept, once its download starts. */
-	view_results_allow_thumbs(false);
-	queue_play_radio(session, &search_found()->tracks[index]);
+	if (remote_active()) {
+		remote_play(&search_found()->tracks[index], NULL);
+	} else {
+		view_results_allow_thumbs(false);
+		queue_play_radio(session, &search_found()->tracks[index]);
+	}
 	switch_tab(TAB_PLAYER);
 }
 
@@ -775,11 +813,14 @@ static void play_from_detail(spotify_session *session, app_tab tab)
 		return;
 	const sp_track *pick = &doc->tracks[doc->selected];
 	/* The track already playing: show it rather than start it again. */
-	const sp_track *now = player_track();
+	const sp_track *now = now_track();
 	bool same = now && strcmp(now->uri, pick->uri) == 0 &&
-	            (player_phase_now() == PLAYER_PHASE_LOADING ||
+	            (remote_active() ||
+	             player_phase_now() == PLAYER_PHASE_LOADING ||
 	             player_phase_now() == PLAYER_PHASE_PLAYING);
-	if (!same) {
+	if (!same && remote_active()) {
+		remote_play(pick, doc->kind == DETAIL_TRACK ? NULL : doc->uri);
+	} else if (!same) {
 		/* As from the results: the thumbnails wait for the preparation
 		 * (STYLES.md 9). */
 		view_results_allow_thumbs(false);
@@ -794,6 +835,7 @@ static void play_from_detail(spotify_session *session, app_tab tab)
 	 * open there; the queue is copied, so this may be the document just
 	 * played. */
 	queue_open = false;
+	devices_open = false;
 	details_clear(TAB_PLAYER);
 	switch_tab(TAB_PLAYER);
 }
@@ -805,7 +847,7 @@ static void play_random(spotify_session *session, app_tab tab)
 	detail_doc *doc = details_top(tab);
 	if (!doc || doc->count <= 0)
 		return;
-	const sp_track *now = player_track();
+	const sp_track *now = now_track();
 	int pick = -1, seen = 0;
 	for (int i = 0; i < doc->count; i++) {
 		if (doc->rows &&
@@ -821,8 +863,12 @@ static void play_random(spotify_session *session, app_tab tab)
 	}
 	if (pick < 0)
 		return;
-	if (!shuffle_on)
+	if (remote_active()) {
+		if (!remote_is_shuffled())
+			remote_shuffle();
+	} else if (!shuffle_on) {
 		toggle_shuffle();
+	}
 	doc->selected = pick;
 	play_from_detail(session, tab);
 }
@@ -875,7 +921,7 @@ static void open_result(spotify_session *session)
  * this queue again from this track; from a radio, a new radio from it. */
 static void open_playing_detail(detail_kind kind)
 {
-	const sp_track *track = player_track();
+	const sp_track *track = now_track();
 	if (!track)
 		return;
 	switch (kind) {
@@ -886,6 +932,12 @@ static void open_playing_detail(detail_kind kind)
 		details_open_album(TAB_PLAYER, track->album_uri);
 		break;
 	default:
+		if (remote_active()) {
+			int count;
+			const sp_track *tracks = remote_tracks(&count);
+			details_open_track(TAB_PLAYER, tracks, count, 0, false);
+			break;
+		}
 		details_open_track(TAB_PLAYER, playback_queue, playback_queue_count,
 		                   player_index(), queue_source == QUEUE_RADIO);
 		if (details_top(TAB_PLAYER))
@@ -918,7 +970,7 @@ static bool good_news(str_id said)
 /* X on the Playing tab: the track that plays, kept on the SD card. */
 static void download_playing(void)
 {
-	const sp_track *t = player_track();
+	const sp_track *t = now_track();
 	if (!t)
 		return;
 	str_id said = download_track(t);
@@ -1119,7 +1171,10 @@ static void detail_input(spotify_session *session, u32 down)
 		switch_language();
 		break;
 	case DETAIL_ACTION_SHUFFLE:
-		toggle_shuffle();
+		if (remote_active())
+			remote_shuffle();
+		else
+			toggle_shuffle();
 		break;
 	case DETAIL_ACTION_DOWNLOAD:
 		download_from_detail(doc, track);
@@ -1161,7 +1216,9 @@ void switch_tab(app_tab tab)
 		view_results_enter();
 		break;
 	case TAB_PLAYER:
-		if (queue_open)
+		if (devices_open)
+			view_devices_enter();
+		else if (queue_open)
 			view_queue_enter();
 		else
 			view_player_enter();
@@ -1216,7 +1273,9 @@ void tabs_notice(str_id text, bool ok)
 		view_results_notice(text, ok);
 		break;
 	case TAB_PLAYER:
-		if (queue_open)
+		if (devices_open)
+			view_devices_notice(text, ok);
+		else if (queue_open)
 			view_queue_notice(text, ok);
 		else
 			view_player_notice(text, ok);
@@ -1618,6 +1677,11 @@ static void apply_setting(settings_id id, int value)
 		lyrics_set(value != 0);
 		break;
 	case SETTINGS_ID_SLEEP_TIMER:
+		if (remote_active() && value != SETTINGS_SLEEP_OFF) {
+			sleep_timer_set(SETTINGS_SLEEP_OFF);
+			view_settings_notice(STR_REMOTE_NO_SLEEP);
+			break;
+		}
 		sleep_timer_set(value);
 		break;
 	case SETTINGS_ID_UPDATE_AUTO:
@@ -1663,6 +1727,8 @@ static void go_online(spotify_session *session)
  * after an offline start, and what plays from the card goes on. */
 static void go_offline(spotify_session *session)
 {
+	devices_open = false;
+	remote_end(session);
 	session_set_offline(session);
 	net_online = false;
 	player_give_up();
@@ -1714,6 +1780,94 @@ static bool connection_lost(void)
 /* How long the second + that leaves the app may take: about what the
  * bubble that asks for it stays up. */
 #define EXIT_CONFIRM_MS 2000
+
+/* The Playing tab's picker and player. */
+static void player_tab_action(player_action action)
+{
+	bool remote = remote_active();
+	switch (action) {
+	case PLAYER_ACTION_TOGGLE:
+		if (remote)
+			remote_toggle();
+		else
+			player_toggle();
+		break;
+	case PLAYER_ACTION_PREV:
+		if (remote)
+			remote_previous();
+		else
+			player_previous();
+		break;
+	case PLAYER_ACTION_NEXT:
+		if (remote)
+			remote_next_track();
+		else
+			player_skip(1);
+		break;
+	case PLAYER_ACTION_SHUFFLE:
+		if (remote)
+			remote_shuffle();
+		else
+			toggle_shuffle();
+		break;
+	case PLAYER_ACTION_REPEAT:
+		if (remote)
+			remote_repeat_cycle();
+		else
+			queue_cycle_repeat();
+		break;
+	case PLAYER_ACTION_SEEK:
+		if (remote)
+			remote_seek(view_player_value());
+		else
+			player_seek(view_player_value());
+		break;
+	case PLAYER_ACTION_JUMP:
+		if (remote)
+			remote_jump(view_player_value());
+		else
+			queue_jump(view_player_value());
+		break;
+	case PLAYER_ACTION_VOLUME:
+		remote_volume(view_player_value());
+		break;
+	case PLAYER_ACTION_DEVICES:
+		if (!net_online) {
+			view_player_notice(STR_REMOTE_OFFLINE, false);
+			break;
+		}
+		devices_open = true;
+		view_devices_open();
+		break;
+	case PLAYER_ACTION_BACK:
+		switch_tab(player_from);
+		break;
+	case PLAYER_ACTION_LANGUAGE:
+		switch_language();
+		break;
+	case PLAYER_ACTION_OPEN_TRACK:
+		open_playing_detail(DETAIL_TRACK);
+		break;
+	case PLAYER_ACTION_OPEN_ARTIST:
+		open_playing_detail(DETAIL_ARTIST);
+		break;
+	case PLAYER_ACTION_OPEN_ALBUM:
+		open_playing_detail(DETAIL_ALBUM);
+		break;
+	case PLAYER_ACTION_DOWNLOAD:
+		download_playing();
+		break;
+	case PLAYER_ACTION_LYRICS:
+		lyrics_press();
+		break;
+	case PLAYER_ACTION_OPEN_QUEUE:
+		queue_open = true;
+		view_queue_open();
+		break;
+	default:
+		break;
+	}
+}
 
 /* The app once the session is up: one loop for every tab, so the audio
  * keeps playing while the user moves between them. */
@@ -1776,18 +1930,31 @@ static tabs_exit run_tabs(spotify_session *session, bool still_offline)
 			tabs_notice(STR_EXIT_CONFIRM, true);
 		}
 
+		/* Both rest while nothing plays here, remote control included. */
 		headphones_poll();
 		/* The audio first. */
 		player_pump();
+		/* The picker lives on the player: gone once left. */
+		if (devices_open && (active_tab != TAB_PLAYER ||
+		                     details_active(TAB_PLAYER)))
+			devices_open = false;
+		remote_browse(session, devices_open);
+		remote_poll(session);
 		/* The lists mark the track that loads or plays. */
 		player_phase phase = player_phase_now();
-		track_list_set_playing(phase == PLAYER_PHASE_LOADING ||
-		                       phase == PLAYER_PHASE_PLAYING
-		                       ? player_track()->uri : "");
-		sleep_timer_poll();
+		const sp_track *marked = remote_active() ? remote_now()
+		                         : phase == PLAYER_PHASE_LOADING ||
+		                           phase == PLAYER_PHASE_PLAYING
+		                         ? player_track() : NULL;
+		track_list_set_playing(marked ? marked->uri : "");
+		/* A list's shuffle button says what the music playing does. */
+		view_detail_set_shuffle(remote_active() ? remote_is_shuffled()
+		                                        : shuffle_on);
+		if (!remote_active())
+			sleep_timer_poll();
 		library_token_poll(session);
 		/* Radios and playlist pages come from the network. */
-		if (net_online)
+		if (net_online && !remote_active())
 			queue_feed_tick(session);
 		/* Below the player: quiet while it prepares a track or downloads
 		 * the one that plays. */
@@ -1814,7 +1981,8 @@ static tabs_exit run_tabs(spotify_session *session, bool still_offline)
 		case RECONNECT_RESTART:
 			/* Leaving the tabs stops the music: not for an
 			 * attempt nobody asked for. */
-			if (auto_attempt && top_music_on(player_phase_now()))
+			if (auto_attempt && (top_music_on(player_phase_now()) ||
+			                     remote_active()))
 				break;
 			return TABS_RECONNECT;
 		default:
@@ -1926,16 +2094,30 @@ static tabs_exit run_tabs(spotify_session *session, bool still_offline)
 		}
 		case TAB_PLAYER:
 			/* Plain lyrics scroll with the left stick. */
-			if ((down & (KEY_CPAD_UP | KEY_CPAD_DOWN)) &&
+			if (!devices_open &&
+			    (down & (KEY_CPAD_UP | KEY_CPAD_DOWN)) &&
 			    lyrics_shows(lyrics_wanted, lyrics_setting,
 			                 lyrics_feed_state()))
 				top_lyrics_scroll((down & KEY_CPAD_UP) ? -1 : 1);
 			lyrics_drag(down, held);
+			if (devices_open) {
+				devices_view_action picked = view_devices_update(down);
+				if (picked == DEVICES_VIEW_CHOOSE)
+					remote_choose(session, view_devices_choice());
+				if (picked != DEVICES_VIEW_NONE) {
+					devices_open = false;
+					switch_tab(TAB_PLAYER);
+				}
+				break;
+			}
 			if (queue_open) {
 				queue_view_sync();
 				switch (view_queue_update(down)) {
 				case QUEUE_VIEW_PLAY:
-					queue_jump(view_queue_track());
+					if (remote_active())
+						remote_jump(view_queue_track());
+					else
+						queue_jump(view_queue_track());
 					break;
 				case QUEUE_VIEW_REMOVE:
 					queue_remove(view_queue_track());
@@ -1952,56 +2134,7 @@ static tabs_exit run_tabs(spotify_session *session, bool still_offline)
 				}
 				break;
 			}
-			switch (view_player_update(down)) {
-			case PLAYER_ACTION_TOGGLE:
-				player_toggle();
-				break;
-			case PLAYER_ACTION_PREV:
-				player_previous();
-				break;
-			case PLAYER_ACTION_NEXT:
-				player_skip(1);
-				break;
-			case PLAYER_ACTION_SHUFFLE:
-				toggle_shuffle();
-				break;
-			case PLAYER_ACTION_REPEAT:
-				queue_cycle_repeat();
-				break;
-			case PLAYER_ACTION_SEEK:
-				player_seek(view_player_value());
-				break;
-			case PLAYER_ACTION_JUMP:
-				queue_jump(view_player_value());
-				break;
-			case PLAYER_ACTION_BACK:
-				switch_tab(player_from);
-				break;
-			case PLAYER_ACTION_LANGUAGE:
-				switch_language();
-				break;
-			case PLAYER_ACTION_OPEN_TRACK:
-				open_playing_detail(DETAIL_TRACK);
-				break;
-			case PLAYER_ACTION_OPEN_ARTIST:
-				open_playing_detail(DETAIL_ARTIST);
-				break;
-			case PLAYER_ACTION_OPEN_ALBUM:
-				open_playing_detail(DETAIL_ALBUM);
-				break;
-			case PLAYER_ACTION_DOWNLOAD:
-				download_playing();
-				break;
-			case PLAYER_ACTION_LYRICS:
-				lyrics_press();
-				break;
-			case PLAYER_ACTION_OPEN_QUEUE:
-				queue_open = true;
-				view_queue_open();
-				break;
-			default:
-				break;
-			}
+			player_tab_action(view_player_update(down));
 			break;
 		default: {
 			if (view_settings_in_manager()) {
@@ -2239,6 +2372,9 @@ static void stop_tabs(void)
 		cfg_set_async("last_tab", tab_names[active_tab]);
 		queue_save();
 	}
+	/* Its goodbye is a request: before the abort. */
+	devices_open = false;
+	remote_stop_dealer();
 	tls_set_abort(true);
 	update_stop();
 	update_close_notes();
@@ -2253,6 +2389,7 @@ static void stop_tabs(void)
 	library_token_stop();
 	account_stop();
 	lyrics_feed_stop();
+	remote_stop_workers();
 	/* Waits: after this the session, TLS and sockets may go away, and a
 	 * thumbnail request still in flight would use them freed. */
 	thumbs_wait();
@@ -2316,9 +2453,11 @@ int main(int argc, char **argv)
 	    !view_player_init() || !view_queue_init() ||
 	    !view_settings_init() || !view_login_init() ||
 	    !view_detail_init() || !view_downloads_init() || !top_init() ||
+	    !view_devices_init() ||
 	    !announce_init()) {
 		announce_exit();
 		top_exit();
+		view_devices_exit();
 		view_detail_exit();
 		view_login_exit();
 		view_settings_exit();
@@ -2468,6 +2607,7 @@ done:
 		socExit();
 	announce_exit();
 	top_exit();
+	view_devices_exit();
 	view_detail_exit();
 	view_login_exit();
 	view_settings_exit();

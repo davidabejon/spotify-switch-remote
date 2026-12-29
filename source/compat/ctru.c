@@ -482,6 +482,7 @@ static u32 map_buttons(u64 k)
 		{ HidNpadButton_ZL, KEY_ZL }, { HidNpadButton_ZR, KEY_ZR },
 		{ HidNpadButton_Plus, KEY_START },
 		{ HidNpadButton_Minus, KEY_SELECT },
+		{ HidNpadButton_StickR, KEY_RSTICK },
 		{ HidNpadButton_Left, KEY_DLEFT },
 		{ HidNpadButton_Right, KEY_DRIGHT },
 		{ HidNpadButton_Up, KEY_DUP }, { HidNpadButton_Down, KEY_DDOWN },

@@ -67,6 +67,15 @@ typedef struct {
 	const sp_track *next[UPNEXT_ROWS];
 	int next_track[UPNEXT_ROWS];
 	int next_count;
+	/* Another device plays and this console controls it (remote.h). */
+	bool remote;
+	/* That device's name, "" when not remote. */
+	const char *device;
+	/* Idle: what to say instead of "Nothing playing yet". */
+	const char *idle_note;
+	/* Remote, and the device allows it: its volume, 0..100. */
+	bool volume_usable;
+	int volume;
 } player_info;
 
 typedef enum {
@@ -100,7 +109,12 @@ typedef enum {
 	 * the SD card. */
 	PLAYER_ACTION_DOWNLOAD,
 	/* X: the lyrics on the top screen. */
-	PLAYER_ACTION_LYRICS
+	PLAYER_ACTION_LYRICS,
+	/* The devices button, or a click of the right stick: the picker. */
+	PLAYER_ACTION_DEVICES,
+	/* Remote: the volume a step up or down, view_player_value() being +1
+	 * or -1. */
+	PLAYER_ACTION_VOLUME
 } player_action;
 
 bool view_player_init(void);

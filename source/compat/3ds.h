@@ -154,6 +154,8 @@ Result socExit(void);
 #define KEY_Y       BIT(11)
 #define KEY_ZL      BIT(14)
 #define KEY_ZR      BIT(15)
+/* Switch only: the right stick clicked. */
+#define KEY_RSTICK  BIT(16)
 #define KEY_TOUCH   BIT(20)
 #define KEY_CSTICK_RIGHT BIT(24)
 #define KEY_CSTICK_LEFT  BIT(25)

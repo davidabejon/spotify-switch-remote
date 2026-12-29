@@ -30,6 +30,9 @@
 #define LINK_CONTROL 10
 #define SAVE_CONTROL 20
 #define LYRICS_CONTROL 21
+#define DEVICES_CONTROL 22
+#define VOLUME_DOWN_CONTROL 23
+#define VOLUME_UP_CONTROL 24
 #define UPNEXT_CONTROL 30
 
 /* A row's text, right of its cover. */
@@ -47,7 +50,9 @@ static C2D_Text idle_text, stage_text, upnext_title;
 static C2D_Text failed_title, failed_body, seek_wait_text;
 static C2D_Text letter_text[GLYPH_COUNT];
 static C2D_Text hint_pause, hint_play, hint_retry, hint_back, hint_lyrics;
-static C2D_Text hint_queue;
+static C2D_Text hint_queue, hint_volume, hint_devices, devices_label;
+static C2D_Text devices_key;
+static C2D_Text device_text, minus_text, plus_text;
 static C2D_Text title_text, artist_text, album_text, queue_text;
 static C2D_Text elapsed_text, duration_text, saved_text;
 static C2D_Text next_name[UPNEXT_ROWS], next_artist[UPNEXT_ROWS];
@@ -79,6 +84,9 @@ static int saved_shown;
 static press_state press_control[PLAYER_CONTROL_COUNT];
 static press_state press_link[PLAYER_LINK_COUNT];
 static press_state press_save, press_lyrics;
+static press_state press_devices, press_volume[2];
+/* What parse_static's lines about the device were parsed from. */
+static char parsed_device[192];
 static press_state press_next[UPNEXT_ROWS];
 static press_state press_glyph[GLYPH_COUNT];
 static touch_track touch = { -1 };
@@ -120,6 +128,8 @@ typedef struct {
 	bool control[PLAYER_CONTROL_COUNT];
 	bool has_prev, has_next, shuffle, shuffle_usable;
 	queue_repeat repeat;
+	bool remote, volume_usable, devices_pressed, volume_pressed[2];
+	int volume;
 	bool link[PLAYER_LINK_COUNT];
 	int rolls[PLAYER_LINK_COUNT];   /* -1: a text that fits, or none */
 	bool glyph[GLYPH_COUNT];
@@ -170,6 +180,9 @@ void view_player_enter(void)
 		press_reset(&press_link[i]);
 	press_reset(&press_save);
 	press_reset(&press_lyrics);
+	press_reset(&press_devices);
+	press_reset(&press_volume[0]);
+	press_reset(&press_volume[1]);
 	for (int i = 0; i < UPNEXT_ROWS; i++)
 		press_reset(&press_next[i]);
 	for (int i = 0; i < GLYPH_COUNT; i++)
@@ -232,10 +245,36 @@ static int link_text_width(int link)
 	return link_rect(link).w;
 }
 
+/* What the lines about the device say now. */
+static void device_line(char *out, size_t size)
+{
+	if (info.idle_note)
+		snprintf(out, size, "%s", info.idle_note);
+	else if (info.remote && info.volume_usable)
+		snprintf(out, size, tr(STR_REMOTE_VOLUME_FMT), info.device,
+		         info.volume);
+	else if (info.remote)
+		snprintf(out, size, tr(STR_REMOTE_PLAYING_ON_FMT), info.device);
+	else
+		out[0] = '\0';
+}
+
 static void parse_static(void)
 {
 	C2D_TextBufClear(static_buf);
-	parse(&idle_text, static_buf, tr(STR_PLAYER_IDLE));
+	device_line(parsed_device, sizeof(parsed_device));
+	parse_fitted(&idle_text, static_buf,
+	             info.idle_note ? info.idle_note : tr(STR_PLAYER_IDLE),
+	             TXT_CUERPO, SCREEN_BOTTOM_W);
+	parse_fitted(&device_text, static_buf, parsed_device, TXT_META,
+	             PLAYER_COL_W);
+	parse_fitted(&devices_label, static_buf, tr(STR_DEVICES), TXT_META,
+	             PLAYER_DEVICES_W - SP_1);
+	parse(&hint_devices, static_buf, tr(STR_DEVICES));
+	parse(&devices_key, static_buf, "RS");
+	parse(&minus_text, static_buf, "-");
+	parse(&plus_text, static_buf, "+");
+	parse(&hint_volume, static_buf, tr(STR_HINT_VOLUME));
 	parse(&stage_text, static_buf, tr(info.stage));
 	parse(&upnext_title, static_buf, tr(STR_PLAYER_UP_NEXT));
 	ui_rect notice = player_notice_rect();
@@ -336,7 +375,10 @@ static void parse_times(void)
 static void ensure_parsed(void)
 {
 	bool lang_changed = parsed_lang != lang_get();
+	char line[sizeof(parsed_device)];
+	device_line(line, sizeof(line));
 	if (lang_changed || parsed_stage != info.stage ||
+	    strcmp(parsed_device, line) != 0 ||
 	    strcmp(parsed_error, info.error) != 0) {
 		parse_static();
 		parsed_stage = info.stage;
@@ -470,6 +512,11 @@ static bool save_shown(void)
 	return player_links_enabled(info.phase) && info.track;
 }
 
+static bool volume_shown(void)
+{
+	return info.remote && info.volume_usable;
+}
+
 static bool save_enabled(void)
 {
 	return save_shown() && !info.offline &&
@@ -489,6 +536,12 @@ static player_look current_look(void)
 		.shuffle = info.shuffle,
 		.shuffle_usable = info.shuffle_usable,
 		.repeat = info.repeat,
+		.remote = info.remote,
+		.volume_usable = info.volume_usable,
+		.volume = info.volume,
+		.devices_pressed = press_down(&press_devices),
+		.volume_pressed = { press_down(&press_volume[0]),
+		                    press_down(&press_volume[1]) },
 		.stage = info.stage,
 		.paused = info.paused,
 		.elapsed = shown_elapsed(),
@@ -542,7 +595,11 @@ static bool same_look(const player_look *a, const player_look *b)
 	    a->saved_pct != b->saved_pct || a->save_pressed != b->save_pressed ||
 	    a->offline != b->offline || a->seekable != b->seekable ||
 	    a->has_prev != b->has_prev || a->has_next != b->has_next ||
-	    a->shuffle != b->shuffle ||
+	    a->shuffle != b->shuffle || a->remote != b->remote ||
+	    a->volume_usable != b->volume_usable || a->volume != b->volume ||
+	    a->devices_pressed != b->devices_pressed ||
+	    a->volume_pressed[0] != b->volume_pressed[0] ||
+	    a->volume_pressed[1] != b->volume_pressed[1] ||
 	    a->shuffle_usable != b->shuffle_usable || a->repeat != b->repeat)
 		return false;
 	for (int i = 0; i < PLAYER_CONTROL_COUNT; i++)
@@ -571,6 +628,9 @@ static void tick(void)
 		press_tick(&press_link[i]);
 	press_tick(&press_save);
 	press_tick(&press_lyrics);
+	press_tick(&press_devices);
+	press_tick(&press_volume[0]);
+	press_tick(&press_volume[1]);
 	for (int i = 0; i < UPNEXT_ROWS; i++)
 		press_tick(&press_next[i]);
 	for (int i = 0; i < GLYPH_COUNT; i++)
@@ -621,6 +681,9 @@ static bool loads_track(player_action action)
 {
 	if (action == PLAYER_ACTION_SHUFFLE || action == PLAYER_ACTION_REPEAT)
 		return false;
+	/* Another device's answer is shown, not waited for. */
+	if (info.remote)
+		return false;
 	return action != PLAYER_ACTION_TOGGLE ||
 	       info.phase != PLAYER_PHASE_PLAYING;
 }
@@ -649,6 +712,12 @@ static void release_keys(u32 up)
 		press_end(&press_glyph[GLYPH_X]);
 	if (up & KEY_Y)
 		press_end(&press_glyph[GLYPH_Y]);
+	if (up & KEY_DUP)
+		press_end(&press_volume[1]);
+	if (up & KEY_DDOWN)
+		press_end(&press_volume[0]);
+	if (up & KEY_RSTICK)
+		press_end(&press_devices);
 }
 
 /* The stylus in canvas units, which this view lays out in: hidTouchRead
@@ -672,6 +741,15 @@ static player_action handle_touch(u32 down, u32 held, u32 up, bool *owned)
 		hit = hit_control(x, y);
 		if (hit >= 0 && !control_enabled(hit))
 			hit = -1;
+		if (hit < 0 &&
+		    ui_rect_contains(player_devices_rect(), x, y))
+			hit = DEVICES_CONTROL;
+		if (hit < 0 && volume_shown()) {
+			if (ui_rect_contains(player_volume_rect(-1), x, y))
+				hit = VOLUME_DOWN_CONTROL;
+			else if (ui_rect_contains(player_volume_rect(1), x, y))
+				hit = VOLUME_UP_CONTROL;
+		}
 		if (hit < 0) {
 			bool enabled[PLAYER_LINK_COUNT];
 			for (int i = 0; i < PLAYER_LINK_COUNT; i++)
@@ -699,6 +777,26 @@ static player_action handle_touch(u32 down, u32 held, u32 up, bool *owned)
 	                                       &control);
 	player_action now = PLAYER_ACTION_NONE;
 	if (event == TOUCH_NONE || control < 0) {
+		*owned = touch.target >= 0;
+		return now;
+	}
+	if (control >= DEVICES_CONTROL && control <= VOLUME_UP_CONTROL) {
+		press_state *press = control == DEVICES_CONTROL
+			? &press_devices
+			: &press_volume[control - VOLUME_DOWN_CONTROL];
+		if (event == TOUCH_PRESS) {
+			press_begin(press);
+		} else if (event == TOUCH_CANCEL) {
+			press_cancel(press);
+		} else {
+			press_end(press);
+			if (control == DEVICES_CONTROL) {
+				queue(PLAYER_ACTION_DEVICES, press);
+			} else {
+				action_value = control == VOLUME_UP_CONTROL ? 1 : -1;
+				now = PLAYER_ACTION_VOLUME;
+			}
+		}
 		*owned = touch.target >= 0;
 		return now;
 	}
@@ -859,6 +957,16 @@ player_action view_player_update(u32 down)
 		queue(PLAYER_ACTION_BACK, &press_glyph[GLYPH_B]);
 		return PLAYER_ACTION_NONE;
 	}
+	if (down & KEY_RSTICK) {
+		press_begin(&press_devices);
+		queue(PLAYER_ACTION_DEVICES, &press_devices);
+		return PLAYER_ACTION_NONE;
+	}
+	if ((down & (KEY_DUP | KEY_DDOWN)) && volume_shown()) {
+		action_value = (down & KEY_DUP) ? 1 : -1;
+		press_begin(&press_volume[action_value > 0]);
+		return PLAYER_ACTION_VOLUME;
+	}
 	if (down & KEY_SELECT)
 		return PLAYER_ACTION_LANGUAGE;
 	if ((down & KEY_X) && save_shown()) {
@@ -883,7 +991,10 @@ int view_player_value(void)
 
 bool view_player_dirty(void)
 {
-	if (!drawn_valid || parsed_lang != lang_get())
+	char line[sizeof(parsed_device)];
+	device_line(line, sizeof(line));
+	if (!drawn_valid || parsed_lang != lang_get() ||
+	    strcmp(parsed_device, line) != 0)
 		return true;
 	player_look look = current_look();
 	return !same_look(&look, &drawn);
@@ -996,6 +1107,28 @@ static void draw_chips(const player_look *look)
 		                glyph_colors[GLYPH_Y], look->glyph[GLYPH_Y],
 		                &queue_text);
 	}
+}
+
+/* The devices button, the volume's two and where the music plays: in
+ * every phase. */
+static void draw_remote(const player_look *look)
+{
+	ui_control_look button = { .pressed = look->devices_pressed };
+	ui_button(player_devices_rect(), UI_BUTTON_SECONDARY, button,
+	          &devices_label, NULL);
+	if (!look->remote)
+		return;
+	if (look->volume_usable)
+		for (int i = 0; i < 2; i++) {
+			ui_control_look volume = {
+				.pressed = look->volume_pressed[i] };
+			ui_button(player_volume_rect(i ? 1 : -1),
+			          UI_BUTTON_SECONDARY, volume,
+			          i ? &plus_text : &minus_text, NULL);
+		}
+	if (look->phase != PLAYER_PHASE_IDLE)
+		ui_text(&device_text, PLAYER_COL_X, player_device_cy(),
+		        TXT_META, COL_CLOROFILA);
 }
 
 /* The tracks that follow, each a row that plays it. */
@@ -1124,8 +1257,9 @@ static void draw_bar(const player_look *look)
 
 static void draw_hints(const player_look *look)
 {
-	ui_hint hints[GLYPH_COUNT];
+	ui_hint hints[GLYPH_COUNT + 2];
 	int n = 0;
+	static C2D_Image updown;
 	const C2D_Text *a_label = NULL;
 	switch (look->phase) {
 	case PLAYER_PHASE_PLAYING:
@@ -1151,12 +1285,25 @@ static void draw_hints(const player_look *look)
 		hints[n++] = (ui_hint){ &letter_text[GLYPH_Y], &hint_queue,
 		                        glyph_colors[GLYPH_Y],
 		                        look->glyph[GLYPH_Y], NULL, KEY_Y, 0 };
+	if (look->remote && look->volume_usable) {
+		updown = icon_image(ICON_DPAD_UD);
+		hints[n++] = (ui_hint){ NULL, &hint_volume, 0,
+		                        look->volume_pressed[0] ||
+		                        look->volume_pressed[1], &updown,
+		                        KEY_DUP, KEY_DDOWN };
+	}
 	hints[n++] = (ui_hint){ &letter_text[GLYPH_B], &hint_back,
 	                        glyph_colors[GLYPH_B], look->glyph[GLYPH_B], NULL, KEY_B, 0 };
+	/* The right stick's click: by touch, the button says it. */
+	if (!look->touch_mode)
+		hints[n++] = (ui_hint){ &devices_key, &hint_devices, COL_BTN_Y,
+		                        look->devices_pressed, NULL,
+		                        KEY_RSTICK, 0 };
 	/* 5.6: four actions that do not fit lose the last one's label. */
 	int width = 0;
 	for (int i = 0; i < n; i++)
-		width += ui_glyph_width(hints[i].letter) + SP_1 +
+		width += (hints[i].icon ? ui_glyph_icon_width()
+		                        : ui_glyph_width(hints[i].letter)) + SP_1 +
 		         ui_px_ceil(ui_text_width(hints[i].label, TXT_META)) +
 		         (i ? SP_3 : 0);
 	if (width > HINTS_W - 2 * SP_2)
@@ -1212,6 +1359,9 @@ void view_player_draw_bottom(void)
 		draw_bar(&look);
 		break;
 	}
+	/* Over the refusal's notice too: another device can still play. */
+	ui_scene(GFX_FULL);
+	draw_remote(&look);
 	/* The button bar leaves the panel's scene set. */
 	draw_hints(&look);
 	if (look.bubble != STR_COUNT) {

@@ -70,7 +70,8 @@ void top_set(const player_info *info)
 	top_now_set(info);
 	/* The real share, not the sampled one: it disappears with the first
 	 * byte. */
-	spinning = top_shows_spinner(info->phase, info->download_pct);
+	spinning = !info->remote &&
+	           top_shows_spinner(info->phase, info->download_pct);
 	spinner_frames = spinning ? spinner_frames + 1 : 0;
 }
 
