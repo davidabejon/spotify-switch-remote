@@ -352,16 +352,12 @@ static void outlined_row(const C2D_Text *text, int cy, float scale, u32 ink,
 	ui_text_centered(text, SCREEN_TOP_W / 2, cy, scale, ink);
 }
 
-/* The cover at `fade`: it grows from the card's cover over the whole
- * column, turning soft and veiled. With none, its placeholder sinks into a
- * veiled column. */
+/* The cover at `fade`: it stays where it is and turns soft and veiled
+ * behind the words. With none, its placeholder sinks into the column. */
 static void draw_cover(artwork_state *art, float fade)
 {
-	ui_rect big = now_art_rect();
+	ui_rect big = now_big_art_rect();
 	ui_rect column = lyrics_column();
-	/* A square as tall as the column, cropped at its sides. */
-	ui_rect full = { (SCREEN_TOP_W - column.h) / 2, column.y, column.h,
-	                 column.h };
 	if (!art->has_texture) {
 		artwork_draw_in(art, big, ART_SHADOW_OFF);
 		u32 top = with_alpha(COL_FONDO_SUP, fade);
@@ -370,22 +366,17 @@ static void draw_cover(artwork_state *art, float fade)
 		                  top, top, low, low);
 		return;
 	}
-	ui_rect r = {
-		(int)lroundf(lyrics_mix(big.x, full.x, fade)),
-		(int)lroundf(lyrics_mix(big.y, full.y, fade)),
-		(int)lroundf(lyrics_mix(big.w, full.w, fade)),
-		(int)lroundf(lyrics_mix(big.h, full.h, fade)),
-	};
-	gfx_clip(column.x, column.y, column.w, column.h);
-	artwork_draw_in(art, r, ART_SHADOW_OFF);
+	artwork_draw_in(art, big, ART_SHADOW_OFF);
 	blur_cover(art);
 	C2D_Image soft = { &blur_tex, &blur_subtex };
 	C2D_ImageTint tint;
 	C2D_AlphaImageTint(&tint, fade);
-	C2D_DrawImageAt(soft, r.x, r.y, 0.0f, &tint,
-	                (float)r.w / ART_BLUR_SIZE, (float)r.h / ART_BLUR_SIZE);
-	gfx_unclip();
-	ui_fill(column, with_alpha(COL_TINTA, LYRICS_VEIL_ALPHA * fade));
+	/* Inside the cover's outline, which stays. */
+	ui_rect face = ui_rect_inset(big, OUTLINE_W);
+	C2D_DrawImageAt(soft, face.x, face.y, 0.0f, &tint,
+	                (float)face.w / ART_BLUR_SIZE,
+	                (float)face.h / ART_BLUR_SIZE);
+	ui_fill(face, with_alpha(COL_TINTA, LYRICS_VEIL_ALPHA * fade));
 }
 
 void top_lyrics_draw(artwork_state *art)
