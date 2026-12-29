@@ -113,7 +113,10 @@ def mbedtls() -> None:
     with tempfile.TemporaryDirectory(dir=DEPS) as tmp:
         with tarfile.open(fileobj=io.BytesIO(archive), mode="r:bz2") as tar:
             members = [m for m in tar.getmembers() if m.name.startswith(wanted)]
-            tar.extractall(tmp, members=members, filter="data")
+            # Python before 3.11.4, as in the CI image, has no filters. The
+            # archive's sum is already checked.
+            safe = {"filter": "data"} if hasattr(tarfile, "data_filter") else {}
+            tar.extractall(tmp, members=members, **safe)
         shutil.move(str(Path(tmp) / name), str(tree))
 
 
