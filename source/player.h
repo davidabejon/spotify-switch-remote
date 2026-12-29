@@ -22,10 +22,6 @@ extern artwork_state cover_art;
 
 
 
-void volume_init(void);
-void volume_save(void);
-float player_volume(void);
-void set_playback_volume(float volume);
 void player_set_mono(bool mono);
 
 /* The track at position `pos` of the queue's order. */

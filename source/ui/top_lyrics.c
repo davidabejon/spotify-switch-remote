@@ -345,11 +345,12 @@ static void outlined_row(const C2D_Text *text, int cy, float scale, u32 ink,
                          float alpha)
 {
 	u32 edge = with_alpha(COL_TINTA, alpha * alpha);
+	ui_rect area = lyrics_area();
+	int cx = area.x + area.w / 2;
 	for (int i = 0; i < 4; i++)
-		ui_text_centered(text,
-		                 SCREEN_TOP_W / 2 + (i & 1 ? OUTLINE_W : -OUTLINE_W),
+		ui_text_centered(text, cx + (i & 1 ? OUTLINE_W : -OUTLINE_W),
 		                 cy + (i & 2 ? OUTLINE_W : -OUTLINE_W), scale, edge);
-	ui_text_centered(text, SCREEN_TOP_W / 2, cy, scale, ink);
+	ui_text_centered(text, cx, cy, scale, ink);
 }
 
 /* The cover at `fade`: it stays where it is and turns soft and veiled
@@ -414,7 +415,7 @@ void top_lyrics_draw(artwork_state *art)
 	/* 5.11: only for a page that does not fit. */
 	int max = page_max;
 	if (max > 0) {
-		ui_rect track = { SCREEN_TOP_W - SP_2 - LYRICS_SCROLL_W, area.y,
+		ui_rect track = { area.x + area.w, area.y,
 		                  LYRICS_SCROLL_W, area.h };
 		int thumb_h = area.h * visible_rows() / (doc->count > 0
 		                                         ? doc->count : 1);

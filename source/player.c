@@ -25,11 +25,6 @@ typedef struct {
 	worker task;
 } download_job;
 
-static float playback_volume = 0.7f;
-/* The volume, in whole percent, is kept in the config. The bar changes it
- * every frame while dragged, so it is written once, on leaving, with
- * whatever it ended at. */
-static int volume_saved_pct = -1;
 artwork_state cover_art;
 /* Settings: the sleep timer (SETTINGS_SLEEP_*), when a timed one is up
  * (osGetTime), whether its time came while nothing could be paused yet,
@@ -77,32 +72,6 @@ static u64 failed_at;
 static uint32_t resume_ms;
 static char resume_uri[SP_URI_MAX];
 
-/* The volume, as it was left; the default with none kept or a bad one. */
-void volume_init(void)
-{
-	char value[8];
-	if (!cfg_get("volume", value, sizeof(value)))
-		return;
-	char *end;
-	long pct = strtol(value, &end, 10);
-	if (end == value || *end || pct < 0 || pct > 100)
-		return;
-	volume_saved_pct = (int)pct;
-	playback_volume = pct / 100.0f;
-}
-
-/* Writes the volume if it changed. Only as the app closes. */
-void volume_save(void)
-{
-	int pct = (int)(playback_volume * 100.0f + 0.5f);
-	if (pct == volume_saved_pct)
-		return;
-	char value[8];
-	snprintf(value, sizeof(value), "%d", pct);
-	cfg_set_async("volume", value);
-	volume_saved_pct = pct;
-}
-
 static void download_worker(void *arg)
 {
 	download_job *job = arg;
@@ -142,16 +111,6 @@ static prepare_job prep;
  * The next track only starts preparing once it is gone, so there is never
  * more than one, nor two audio buffers at once. */
 static download_job dl;
-
-void set_playback_volume(float volume)
-{
-	if (volume < 0.0f)
-		volume = 0.0f;
-	if (volume > 1.0f)
-		volume = 1.0f;
-	playback_volume = volume;
-	audio_volume(volume);
-}
 
 static void player_stage(str_id stage)
 {
@@ -445,7 +404,6 @@ static void player_begin_audio(void)
 		.resume_ms = resume_ms,
 		.paused = player.paused || player.held,
 		.loop = loop_wanted(),
-		.volume = playback_volume,
 	};
 	audio_start(&params);
 	player.phase = PLAYER_PHASE_PLAYING;
@@ -688,6 +646,47 @@ uint32_t player_position_ms(void)
 	return audio_read().position_ms;
 }
 
+/* The next UPNEXT_ROWS positions of the play order, offline only those on
+ * the card. Looking at the card costs, so it is done when something that
+ * could change them does. */
+static void player_up_next(player_info *info)
+{
+	static int cached[UPNEXT_ROWS], count;
+	static unsigned serial;
+	static int pos = -1, total, checks;
+	static bool online;
+	if (!net_online && serial == player.serial && pos == queue_pos &&
+	    total == playback_queue_count && online == net_online &&
+	    ++checks < 60) {
+		/* As last frame. */
+	} else {
+		serial = player.serial;
+		pos = queue_pos;
+		total = playback_queue_count;
+		online = net_online;
+		checks = 0;
+		count = 0;
+		int p = queue_pos;
+		for (int i = 0; i < total && count < UPNEXT_ROWS; i++) {
+			p = queue_step_wrap(p, total, 1, queue_wraps_now());
+			if (p < 0 || p == queue_pos)
+				break;
+			downloads_local local;
+			bool playable = net_online || downloads_local_track(
+				playback_queue[playback_order[p]].uri, &local);
+			secure_clear(&local, sizeof(local));
+			if (playable)
+				cached[count++] = p;
+		}
+	}
+	for (int i = 0; i < count && cached[i] < playback_queue_count; i++) {
+		int track = playback_order[cached[i]];
+		info->next[i] = &playback_queue[track];
+		info->next_track[i] = track;
+		info->next_count = i + 1;
+	}
+}
+
 player_info player_snapshot(void)
 {
 	const sp_track *track = player_track();
@@ -732,7 +731,6 @@ player_info player_snapshot(void)
 		.elapsed_s = position / 1000,
 		.duration_s = duration,
 		.download_pct = percent > 100 ? 100 : percent,
-		.volume_pct = (unsigned)(playback_volume * 100.0f + 0.5f),
 		.seekable = player_seekable(),
 		.error = player.error_id != STR_COUNT ? tr(player.error_id)
 		                                      : player.error,
@@ -740,6 +738,8 @@ player_info player_snapshot(void)
 		.saved_pct = dl_pct,
 		.offline = !net_online,
 	};
+	if (track)
+		player_up_next(&info);
 	/* A resumed track makes no sound until it gets to its point: it shows
 	 * as loading until then. */
 	if (resume_ms && player.phase == PLAYER_PHASE_PLAYING) {
@@ -814,11 +814,6 @@ player_phase player_phase_now(void)
 spotify_session *player_session(void)
 {
 	return player.session;
-}
-
-float player_volume(void)
-{
-	return playback_volume;
 }
 
 void player_set_mono(bool mono)

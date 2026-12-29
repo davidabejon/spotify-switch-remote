@@ -142,12 +142,12 @@ Es la medida de la 3DS multiplicada por 3.
  └──────────────────────────────────────────────────────────────┘
 ```
 
-- Las dos columnas son fijas en todas las pestañas. La ficha muestra el logotipo, lo que
-  suena o la ficha de lo que está en foco.
+- Las dos columnas son fijas en todas las pestañas salvo Reproducción, que usa el ancho
+  entero (§7.1). La ficha muestra el logotipo, lo que suena o la ficha de lo que está en foco.
 - Nada se muestra dos veces: lo que el panel ya enseña (título, progreso, nombre de página,
   valor de un ajuste) no se repite en la ficha, ni hay dos indicadores de carga.
 - El estado (hora, Wi-Fi, batería) se ve siempre, en todas las pantallas; no se puede ocultar.
-- La columna izquierda nunca tiene controles.
+- La columna izquierda nunca tiene controles (en Reproducción no hay columnas).
 
 ### 4.3 Espaciado (unidad 12 px)
 
@@ -256,10 +256,10 @@ interactivos y las pestañas en reposo llevan relleno `capa` y contorno, sin rel
 - **Entrada táctil:** tras un toque se ocultan todos los glifos de botón (también L, R, ZL y
   ZR); vuelven al usar el mando. Las etiquetas y el layout no se mueven.
 
-### 5.7 Barras de progreso y volumen
+### 5.7 Barra de progreso
 
-24 px (volumen 18), contorno, pista `capa_alta`,
-relleno `clorofila`; la de progreso, con tirador `texto` de 18×42. Zona táctil de 96 de alto.
+24 px, contorno, pista `capa_alta`, relleno `clorofila` y tirador `texto` de 18×42. Zona
+táctil de 96 de alto. No hay barra de volumen: se usa el volumen de la consola.
 
 ### 5.8 Indicador de carga
 
@@ -364,11 +364,25 @@ Todas usan el fondo común en degradado.
 | Inicio | Logotipo, o ficha de lo que suena o está en foco | Accesos: me gusta, descargas, listas recientes |
 | Búsqueda | Ficha del resultado en foco | Tipos de resultado, filas y búsquedas recientes |
 | Detalle | Carátula o foto y datos | Lista de canciones o álbumes |
-| Reproducción | Solo la carátula grande (768 px), o la letra | Progreso, controles, volumen y cola |
+| Reproducción | Ancho entero, ver §7.1 | |
 | Ajustes | Página y descripción de la fila en foco | Filas de ajuste (§5.4) |
 | Inicio de sesión | Pasos y código (sin pestañas) | QR (§5.10), o aviso y botones si falla |
 
 Las descargas, la cola y las actualizaciones siguen el mismo reparto.
+
+### 7.1 Reproducción
+
+Sigue la pantalla «Reproduciendo» de Spotify en televisión, con la identidad de la aplicación.
+
+| Zona (px de 1920×1080) | Contenido |
+|---|---|
+| Arriba izquierda, 600×600 | Carátula, o la letra sobre ella |
+| Arriba derecha | «A continuación»: las dos pistas siguientes, que se tocan para saltar |
+| Derecha, alineado con la base de la carátula | Título (`t_titulo`), artista y álbum, todos enlaces |
+| Todo el ancho | Tiempo, barra de progreso y duración |
+| Fila inferior | Descarga a la izquierda; aleatorio, anterior, pausa, siguiente y repetición centrados; letra y cola a la derecha |
+
+Los botones de letra y cola llevan su glifo (X, Y), así que la barra de botones no los repite.
 
 ---
 

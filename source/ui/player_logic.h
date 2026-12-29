@@ -1,28 +1,31 @@
 /* The player's phases and the layout of the Playing tab
- * (docs/STYLES.md 5.4, 5.5 and 7.5). Pure C with no 3DS headers, tested
- * in tests/native_logic_test.c. Whole pixels throughout.
+ * (docs/STYLES.md 7.5). Pure C with no 3DS headers. Whole units throughout.
  *
- * Panel, 336 x 360:
- *   tabs       0..32   the tab bar (tabs_logic.h)
- *   track     44..76   link zone: the title, and "3 of 24" at the right,
- *                      which opens the queue
- *   artist    84..116  link zones: artist, album, and the download square
- *   controls 160..208  previous, play/pause, next, centred
- *   modes    168..200  shuffle and repeat against the margins
- *   times     ~244     elapsed on the left, duration on the right
- *   progress 256..264  progress bar
- *   volume   292..298  "Vol." and the volume bar
- *   hints    336..360  button bar
+ * Unlike the other tabs, which keep to the panel, this one is laid out on
+ * the whole canvas (640 x 360), so its rects are in canvas coordinates:
+ *   tabs        0..32    the tab bar (tabs_logic.h)
+ *   cover      44..244   at the left (now_layout.h), drawn with the ficha
+ *   up next    44..140   right of it: the next UPNEXT_ROWS tracks
+ *   title     180..212   right of the cover, a link
+ *   artist    212..244   and album, links, level with the cover's bottom
+ *   progress  246..278   elapsed, the bar, duration, across the canvas
+ *   transport 280..328   download; shuffle, previous, play, next, repeat,
+ *                        centred; lyrics and queue
+ *   hints     336..360   button bar
  *
- * The links (STYLES.md 5.14) are touch only, TOUCH_MIN
- * high (STYLES.md 4.4): they open the track's, the artist's or the album's
- * detail. At rest only their text shows; there is no focus state, since the
- * D-pad already skips tracks and sets the volume. */
+ * The links (STYLES.md 5.14) are touch only, TOUCH_MIN high (STYLES.md
+ * 4.4): they open the track's, the artist's or the album's detail. There is
+ * no volume of the app's own: the console's buttons set it. */
 #ifndef PLAYER_LOGIC_H
 #define PLAYER_LOGIC_H
 
 #include "layout.h"
 #include "theme.h"
+
+/* The panel column's left edge (compat/citro2d.h). */
+#ifndef GFX_PANEL_X
+#define GFX_PANEL_X 288
+#endif
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -61,6 +64,15 @@ static inline bool player_failure_skips(bool online, int fails_in_a_row)
 
 /* --- Layout of the Playing tab --------------------------------------- */
 
+/* The canvas's margins, and the column right of the cover. */
+#define PLAYER_LEFT SP_4
+#define PLAYER_RIGHT (CANVAS_W - SP_4)
+#define PLAYER_COL_X (PLAYER_LEFT + ART_BIG + SP_4)
+#define PLAYER_COL_W (PLAYER_RIGHT - PLAYER_COL_X)
+
+/* The tracks shown under "Up next". */
+#define UPNEXT_ROWS 2
+
 typedef enum {
 	PLAYER_CONTROL_NONE = -1,
 	PLAYER_CONTROL_PREV,
@@ -71,15 +83,12 @@ typedef enum {
 	PLAYER_CONTROL_COUNT
 } player_control;
 
-/* The top of the controls, under the links. */
-#define PLAYER_CONTROLS_TOP 160
-
 typedef enum {
 	PLAYER_LINK_NONE = -1,
 	PLAYER_LINK_TRACK,
 	PLAYER_LINK_ARTIST,
 	PLAYER_LINK_ALBUM,
-	PLAYER_LINK_QUEUE,      /* "3 of 24": the queue */
+	PLAYER_LINK_QUEUE,      /* the queue's button */
 	PLAYER_LINK_COUNT
 } player_link;
 
@@ -91,68 +100,102 @@ static inline bool player_links_enabled(player_phase phase)
 	       phase == PLAYER_PHASE_FINISHED || phase == PLAYER_PHASE_RESTORED;
 }
 
-/* The room of the queue position: "500 of 500" fits it. */
-#define PLAYER_QUEUE_W 64
+#define PLAYER_QUEUE_W 104
+#define PLAYER_LYRICS_W 64
 
-static inline ui_rect player_link_rect(int link)
+/* The top of the transport row, and its centre. */
+#define PLAYER_CONTROLS_TOP (SCREEN_H - BAR_H - SP_2 - BTN_PLAY)
+#define PLAYER_CONTROLS_CY (PLAYER_CONTROLS_TOP + BTN_PLAY / 2)
+
+/* `artist_w`: the artist's text, which the album follows: it takes the
+ * room it needs, up to two thirds of the row. */
+static inline ui_rect player_link_rect(int link, int artist_w)
 {
-	int top = TAB_H + SP_3;
-	int width = SCREEN_BOTTOM_W - 2 * SP_2;
-	/* The second row leaves the download square at its right end. */
-	int half = (width - TOUCH_MIN - SP_1 - SP_1) / 2;
-	int second = top + TOUCH_MIN + SP_2;
+	int title = FICHA_TOP + ART_BIG - 2 * TOUCH_MIN;
+	int second = title + TOUCH_MIN;
+	int room = PLAYER_COL_W - SP_4;
+	int most = room * 2 / 3;
+	int artist = artist_w < TOUCH_MIN ? TOUCH_MIN
+	             : artist_w > most ? most : artist_w;
 	switch (link) {
 	case PLAYER_LINK_QUEUE:
-		return (ui_rect){ SCREEN_BOTTOM_W - SP_2 - PLAYER_QUEUE_W, top,
+		return (ui_rect){ PLAYER_RIGHT - PLAYER_QUEUE_W,
+		                  PLAYER_CONTROLS_CY - TOUCH_MIN / 2,
 		                  PLAYER_QUEUE_W, TOUCH_MIN };
 	case PLAYER_LINK_ARTIST:
-		return (ui_rect){ SP_2, second, half, TOUCH_MIN };
+		return (ui_rect){ PLAYER_COL_X, second, artist, TOUCH_MIN };
 	case PLAYER_LINK_ALBUM:
-		return (ui_rect){ SP_2 + half + SP_1, second, half, TOUCH_MIN };
+		return (ui_rect){ PLAYER_COL_X + artist + SP_4, second,
+		                  room - artist, TOUCH_MIN };
 	default:
-		return (ui_rect){ SP_2, top, width - PLAYER_QUEUE_W - SP_1,
-		                  TOUCH_MIN };
+		return (ui_rect){ PLAYER_COL_X, title, PLAYER_COL_W, TOUCH_MIN };
 	}
 }
 
-/* The track's download: an icon of where it is, touched like X. */
+/* The lyrics button, left of the queue's: as X. */
+static inline ui_rect player_lyrics_rect(void)
+{
+	ui_rect r = player_link_rect(PLAYER_LINK_QUEUE, 0);
+	r.x -= SP_2 + PLAYER_LYRICS_W;
+	r.w = PLAYER_LYRICS_W;
+	return r;
+}
+
+/* The track's download: a button saying where it is. */
 static inline ui_rect player_download_rect(void)
 {
-	ui_rect r = { SCREEN_BOTTOM_W - SP_2 - TOUCH_MIN,
-	              TAB_H + SP_3 + TOUCH_MIN + SP_2, TOUCH_MIN, TOUCH_MIN };
+	ui_rect r = { PLAYER_LEFT, PLAYER_CONTROLS_CY - TOUCH_MIN / 2,
+	              TOUCH_MIN, TOUCH_MIN };
+	return r;
+}
+
+/* The "Up next" heading, and row `row` of the tracks under it. */
+static inline ui_rect player_upnext_title_rect(void)
+{
+	ui_rect r = { PLAYER_COL_X, FICHA_TOP, PLAYER_COL_W, SP_4 };
+	return r;
+}
+
+static inline ui_rect player_upnext_rect(int row)
+{
+	ui_rect r = { PLAYER_COL_X,
+	              FICHA_TOP + SP_4 + SP_1 + row * (ROW_H + SP_1),
+	              PLAYER_COL_W, ROW_H };
 	return r;
 }
 
 /* The link under (x, y) among the `enabled` ones, or PLAYER_LINK_NONE. */
-static inline player_link player_link_hit(int x, int y,
+static inline player_link player_link_hit(int x, int y, int artist_w,
                                           const bool enabled[PLAYER_LINK_COUNT])
 {
 	for (int i = 0; i < PLAYER_LINK_COUNT; i++)
-		if (enabled[i] && ui_rect_contains(player_link_rect(i), x, y))
+		if (enabled[i] && ui_rect_contains(player_link_rect(i, artist_w), x, y))
 			return (player_link)i;
 	return PLAYER_LINK_NONE;
 }
 
 static inline ui_rect player_control_rect(int control)
 {
-	int play_x = (SCREEN_BOTTOM_W - BTN_PLAY) / 2;
-	int skip_y = PLAYER_CONTROLS_TOP + (BTN_PLAY - BTN_SKIP) / 2;
+	int play_x = (CANVAS_W - BTN_PLAY) / 2;
+	int prev_x = play_x - SP_3 - BTN_SKIP;
+	int next_x = play_x + BTN_PLAY + SP_3;
+	int skip_y = PLAYER_CONTROLS_CY - BTN_SKIP / 2;
+	int mode_y = PLAYER_CONTROLS_CY - TOUCH_MIN / 2;
 	ui_rect r;
 	switch (control) {
 	case PLAYER_CONTROL_PREV:
-		r = (ui_rect){ play_x - SP_4 - BTN_SKIP, skip_y, BTN_SKIP,
-		               BTN_SKIP };
+		r = (ui_rect){ prev_x, skip_y, BTN_SKIP, BTN_SKIP };
 		break;
 	case PLAYER_CONTROL_NEXT:
-		r = (ui_rect){ play_x + BTN_PLAY + SP_4, skip_y, BTN_SKIP,
-		               BTN_SKIP };
+		r = (ui_rect){ next_x, skip_y, BTN_SKIP, BTN_SKIP };
 		break;
 	case PLAYER_CONTROL_SHUFFLE:
+		r = (ui_rect){ prev_x - SP_3 - TOUCH_MIN, mode_y, TOUCH_MIN,
+		               TOUCH_MIN };
+		break;
 	case PLAYER_CONTROL_REPEAT:
-		r = (ui_rect){ control == PLAYER_CONTROL_SHUFFLE
-		                   ? SP_2 : SCREEN_BOTTOM_W - SP_2 - TOUCH_MIN,
-		               PLAYER_CONTROLS_TOP + (BTN_PLAY - TOUCH_MIN) / 2,
-		               TOUCH_MIN, TOUCH_MIN };
+		r = (ui_rect){ next_x + BTN_SKIP + SP_3, mode_y, TOUCH_MIN,
+		               TOUCH_MIN };
 		break;
 	default:
 		r = (ui_rect){ play_x, PLAYER_CONTROLS_TOP, BTN_PLAY, BTN_PLAY };
@@ -180,62 +223,41 @@ static inline player_control player_hit_test(int x, int y)
 	return PLAYER_CONTROL_NONE;
 }
 
-/* A failed track keeps previous and next, at the bottom, under its notice. */
+/* A failed track keeps previous and next, at the bottom, under its notice,
+ * in the middle of the panel's column. */
 static inline ui_rect player_failed_skip_rect(int control)
 {
-	ui_rect r = player_control_rect(control);
-	r.y = SCREEN_H - BAR_H - SP_2 - BTN_SKIP;
+	int middle = GFX_PANEL_X + SCREEN_BOTTOM_W / 2;
+	ui_rect r = { control == PLAYER_CONTROL_PREV ? middle - SP_2 - BTN_SKIP
+	                                             : middle + SP_2,
+	              SCREEN_H - BAR_H - SP_2 - BTN_SKIP, BTN_SKIP, BTN_SKIP };
 	return r;
 }
 
-/* The vertical centre of the elapsed and duration labels. */
+/* The vertical centre of the progress bar and its times. */
 static inline int player_times_cy(void)
 {
-	return PLAYER_CONTROLS_TOP + BTN_PLAY + 3 * SP_3;
+	return FICHA_TOP + ART_BIG + SP_4 + SP_1 / 2;
 }
+
+/* The room of a time either side of the bar. */
+#define PLAYER_TIME_W 48
 
 static inline ui_rect player_progress_rect(void)
 {
-	ui_rect r = { SP_2, player_times_cy() + SP_3,
-	              SCREEN_BOTTOM_W - 2 * SP_2, PROGRESS_H };
+	ui_rect r = { PLAYER_LEFT + PLAYER_TIME_W,
+	              player_times_cy() - PROGRESS_H / 2,
+	              PLAYER_RIGHT - PLAYER_LEFT - 2 * PLAYER_TIME_W,
+	              PROGRESS_H };
 	return r;
 }
 
-/* `label_w`: the width of "Vol." before it. */
-static inline ui_rect player_volume_rect(int label_w)
+/* Where the stylus takes the bar: taller than it is drawn, the whole
+ * width. */
+static inline ui_rect player_seek_zone(void)
 {
-	ui_rect progress = player_progress_rect();
-	int x = SP_2 + label_w + SP_2;
-	ui_rect r = { x, progress.y + progress.h + SP_6 + SP_1,
-	              SCREEN_BOTTOM_W - SP_2 - x, VOLUME_H };
-	return r;
-}
-
-/* Where the stylus takes the bars: wider and taller than they are drawn,
- * the whole width, split halfway between them. The progress bar's zone
- * starts under the times; the volume's ends at the button bar. */
-static inline int player_bars_split(int label_w)
-{
-	ui_rect progress = player_progress_rect();
-	ui_rect volume = player_volume_rect(label_w);
-	return (progress.y + progress.h + volume.y) / 2;
-}
-
-static inline ui_rect player_seek_zone(int label_w)
-{
-	ui_rect progress = player_progress_rect();
-	int top = progress.y - SP_3;
-	ui_rect r = { 0, top, SCREEN_BOTTOM_W,
-	              player_bars_split(label_w) - top };
-	return r;
-}
-
-static inline ui_rect player_volume_zone(int label_w)
-{
-	ui_rect volume = player_volume_rect(label_w);
-	int top = player_bars_split(label_w);
-	ui_rect r = { volume.x - SP_2, top, SCREEN_BOTTOM_W - (volume.x - SP_2),
-	              SCREEN_H - BAR_H - top };
+	ui_rect r = { 0, player_times_cy() - TOUCH_MIN / 2, CANVAS_W,
+	              TOUCH_MIN };
 	return r;
 }
 
@@ -253,8 +275,8 @@ static inline int player_bar_permille(ui_rect bar, int x)
 /* The notice of a failed track, under the tab bar. */
 static inline ui_rect player_notice_rect(void)
 {
-	ui_rect r = { SP_2, TAB_H + SP_4, SCREEN_BOTTOM_W - 2 * SP_2,
-	              4 * SP_6 };
+	ui_rect r = { GFX_PANEL_X + SP_2, TAB_H + SP_4,
+	              SCREEN_BOTTOM_W - 2 * SP_2, 4 * SP_6 };
 	return r;
 }
 

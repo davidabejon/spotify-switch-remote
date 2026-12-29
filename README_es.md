@@ -46,7 +46,7 @@ acepta, o escanea el QR. La credencial se guarda en la SD.
 
 - **Inicio:** Canciones que te gustan, tus descargas y tus listas recientes.
 - **Búsqueda:** canciones, artistas, álbumes y listas.
-- **Reproducción:** controles, avance, volumen, aleatorio, repetición, cola y letra.
+- **Reproducción:** controles, avance, aleatorio, repetición, a continuación, cola y letra.
 - **Descargas y modo sin conexión.** Sin conexión la app reproduce tus descargas, y se
   reconecta sola cuando vuelve la conexión. Las descargas quedan cifradas y solo suenan
   en la consola y con la cuenta que las hizo.
@@ -61,7 +61,7 @@ acepta, o escanea el QR. La credencial se guarda en la SD.
 | **X** | Ficha de la canción; letra en la pestaña de reproducción |
 | **Y** | Buscar, cola o aleatorio, según diga la barra de botones |
 | **L / R**, **ZL / ZR** | Cambiar de pestaña |
-| **Cruceta / stick izquierdo** | Moverse; en reproducción, cambiar de pista y volumen |
+| **Cruceta / stick izquierdo** | Moverse; en reproducción, cambiar de pista |
 | **−** | Cambiar de idioma |
 | **+** | Salir |
 

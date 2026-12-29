@@ -101,7 +101,6 @@ static bool audren_up;
 static uint8_t *pool;
 static bool voice_ready;
 static bool want_paused;
-static float want_volume = 1.0f;
 /* Mono sound: both speakers play the same mix (Settings). */
 static bool sound_mono;
 /* Frames of the buffers the voice has finished since it was made, which
@@ -128,7 +127,7 @@ static bool make_voice(int sample_rate)
 	    audrvVoiceInit(&drv, VOICE, 2, PcmFormat_Int16, sample_rate)) {
 		audrvVoiceSetDestinationMix(&drv, VOICE, AUDREN_FINAL_MIX_ID);
 		apply_mix();
-		audrvVoiceSetVolume(&drv, VOICE, want_volume);
+		audrvVoiceSetVolume(&drv, VOICE, 1.0f);
 		audrvVoiceStart(&drv, VOICE);
 		audrvVoiceSetPaused(&drv, VOICE, want_paused);
 		voice_done_frames = 0;
@@ -794,7 +793,6 @@ void audio_start(const audio_params *params)
 	track.source_pos = SPOTIFY_OGG_HEADER;
 	track.end = AUDIO_PLAYING;
 	loaded = true;
-	audio_volume(params->volume);
 	audio_pause(params->paused || params->resume_ms);
 	loop_sent = params->loop;
 	LightLock_Lock(&lock);
@@ -837,19 +835,6 @@ void audio_pause(bool paused)
 	want_paused = paused;
 	if (voice_ready) {
 		audrvVoiceSetPaused(&drv, VOICE, paused);
-		audrvUpdate(&drv);
-	}
-	LightLock_Unlock(&drv_lock);
-}
-
-void audio_volume(float volume)
-{
-	if (!loaded)
-		return;
-	LightLock_Lock(&drv_lock);
-	want_volume = volume;
-	if (voice_ready) {
-		audrvVoiceSetVolume(&drv, VOICE, volume);
 		audrvUpdate(&drv);
 	}
 	LightLock_Unlock(&drv_lock);

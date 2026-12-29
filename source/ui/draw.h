@@ -53,6 +53,12 @@ typedef struct {
  * no texture) and the label are centred as a group, label at TXT_CUERPO. */
 void ui_button(ui_rect r, ui_button_kind kind, ui_control_look look,
                const C2D_Text *label, const C2D_Image *icon);
+/* A button with a physical button's glyph before its label (TXT_META),
+ * centred as a group: the action and its button in one place. `letter` NULL
+ * in touch mode. */
+void ui_glyph_button(ui_rect r, ui_button_kind kind, ui_control_look look,
+                     const C2D_Text *letter, u32 color, bool inverted,
+                     const C2D_Text *label);
 /* A square button with only an icon, centred: the player's controls. */
 void ui_icon_button(ui_rect r, ui_button_kind kind, ui_control_look look,
                     const C2D_Image *icon);

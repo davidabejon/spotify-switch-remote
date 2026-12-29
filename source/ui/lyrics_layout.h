@@ -6,6 +6,7 @@
 #define LYRICS_LAYOUT_H
 
 #include "layout.h"
+#include "now_layout.h"
 #include "theme.h"
 
 #include <stdbool.h>
@@ -25,11 +26,10 @@ typedef struct {
 	int row;    /* its first row on screen */
 } lyrics_placed;
 
-/* The background the lyrics cover: the ficha's column. */
+/* The background the lyrics cover: the Playing tab's cover. */
 static inline ui_rect lyrics_column(void)
 {
-	ui_rect r = { 0, FICHA_TOP, SCREEN_TOP_W, FICHA_BOTTOM - FICHA_TOP };
-	return r;
+	return now_big_art_rect();
 }
 
 /* The text's column inside it. */

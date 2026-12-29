@@ -190,6 +190,21 @@ static ui_rect button_body(ui_rect r, ui_button_kind kind,
 	return body;
 }
 
+void ui_glyph_button(ui_rect r, ui_button_kind kind, ui_control_look look,
+                     const C2D_Text *letter, u32 color, bool inverted,
+                     const C2D_Text *label)
+{
+	u32 ink;
+	ui_rect body = button_body(r, kind, look, &ink);
+	int glyph = letter ? ui_glyph_width(letter) + SP_1 : 0;
+	int x = body.x + (body.w - glyph -
+	                  ui_px_ceil(ui_text_width(label, TXT_META))) / 2;
+	int cy = body.y + body.h / 2;
+	if (letter)
+		ui_glyph(x, cy, letter, color, inverted);
+	ui_text(label, x + glyph, cy, TXT_META, ink);
+}
+
 void ui_icon_button(ui_rect r, ui_button_kind kind, ui_control_look look,
                     const C2D_Image *icon)
 {

@@ -11,7 +11,7 @@
 /* The app uses one data directory regardless of how it was launched. */
 #define APP_DATA_DIR "sdmc:/switch/spotify-switch/"
 #define APP_CONFIG_PATH APP_DATA_DIR CFG_NAME
-/* The refresh token and its scope, the language, the shuffle, the repeat, the volume,
+/* The refresh token and its scope, the language, the shuffle, the repeat,
  * the settings, the recent searches, the profile and its picture, the
  * search hash (pf_hash.h), with room to grow: keys past the limit are
  * dropped by the next write. */

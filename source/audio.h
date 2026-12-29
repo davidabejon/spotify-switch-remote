@@ -5,7 +5,7 @@
  * The main thread tells it what to do through a queue of commands
  * (audio_queue_logic.h) and reads how it goes with audio_read. The player
  * (player.h) drives it. Every call here is for the main thread; pause,
- * volume and mono go to the renderer directly, under its own lock. */
+ * mono go to the renderer directly, under its own lock. */
 #ifndef AUDIO_H
 #define AUDIO_H
 
@@ -45,7 +45,6 @@ typedef struct {
 	uint32_t resume_ms;   /* 0: from the start */
 	bool paused;
 	bool loop;            /* start over at the end */
-	float volume;
 } audio_params;
 
 /* The renderer and the thread, set up once and kept for the whole run. */
@@ -64,7 +63,6 @@ void audio_pause(bool paused);
 void audio_loop(bool loop);
 void audio_seek(int permille);
 void audio_rewind(void);
-void audio_volume(float volume);
 
 /* As of the thread's last step, a few milliseconds ago at most. */
 audio_status audio_read(void);

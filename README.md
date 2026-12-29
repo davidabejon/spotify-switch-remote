@@ -46,7 +46,7 @@ or scan the QR. The credential is saved on the SD card.
 
 - **Home:** Liked Songs, your downloads and your recent playlists.
 - **Search:** songs, artists, albums and playlists.
-- **Playing:** controls, seeking, volume, shuffle, repeat, queue and lyrics.
+- **Playing:** controls, seeking, shuffle, repeat, up next, queue and lyrics.
 - **Downloads and offline mode.** Without a connection the app plays your downloads, and it
   reconnects by itself when the connection is back. Downloads stay encrypted and only play on the
   console and account that made them.
@@ -61,7 +61,7 @@ or scan the QR. The credential is saved on the SD card.
 | **X** | Song detail; lyrics on the Playing tab |
 | **Y** | Search, queue or shuffle, as the button bar says |
 | **L / R**, **ZL / ZR** | Change tab |
-| **D-pad / left stick** | Move; on the Playing tab, change track and volume |
+| **D-pad / left stick** | Move; on the Playing tab, change track |
 | **−** | Change language |
 | **+** | Exit |
 

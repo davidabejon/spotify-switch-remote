@@ -1908,7 +1908,7 @@ static tabs_exit run_tabs(spotify_session *session, bool still_offline)
 				}
 				break;
 			}
-			/* Plain lyrics, the left stick (the D-pad is the volume). */
+			/* Plain lyrics scroll with the left stick. */
 			if ((down & (KEY_CPAD_UP | KEY_CPAD_DOWN)) &&
 			    lyrics_shows(lyrics_wanted, lyrics_setting,
 			                 lyrics_feed_state()))
@@ -1929,17 +1929,11 @@ static tabs_exit run_tabs(spotify_session *session, bool still_offline)
 			case PLAYER_ACTION_REPEAT:
 				queue_cycle_repeat();
 				break;
-			case PLAYER_ACTION_VOLUME_UP:
-				set_playback_volume(player_volume() + 0.1f);
-				break;
-			case PLAYER_ACTION_VOLUME_DOWN:
-				set_playback_volume(player_volume() - 0.1f);
-				break;
 			case PLAYER_ACTION_SEEK:
 				player_seek(view_player_value());
 				break;
-			case PLAYER_ACTION_VOLUME_SET:
-				set_playback_volume(view_player_value() / 1000.0f);
+			case PLAYER_ACTION_JUMP:
+				queue_jump(view_player_value());
 				break;
 			case PLAYER_ACTION_BACK:
 				switch_tab(player_from);
@@ -2314,7 +2308,6 @@ int main(int argc, char **argv)
 	update_auto_init();
 	quality_init();
 	recent_init();
-	volume_init();
 	hidSetRepeatParameters(NAV_REPEAT_DELAY, NAV_REPEAT_INTERVAL);
 
 	bool soc_ready = false;
@@ -2413,7 +2406,6 @@ failed:
 	run_error(&error, true);
 
 done:
-	volume_save();
 	/* The preferences still queued (cfg_set_async) reach the card. */
 	cfg_flush();
 	stop_tabs();

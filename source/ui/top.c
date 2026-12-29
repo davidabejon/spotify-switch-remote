@@ -209,11 +209,12 @@ void top_draw(app_tab tab, artwork_state *art)
 	drawn_strip_on = strip_on;
 	/* Over whatever is in the column, on any tab. */
 	if (spinner_shows(mode))
-		ui_spinner(SCREEN_TOP_W / 2,
-		           mode == TOP_ART_BIG || mode == TOP_LYRICS
-		           ? (FICHA_TOP + FICHA_BOTTOM) / 2
-		           : FICHA_TOP + ART_SIZE / 2,
+	{
+		bool big = mode == TOP_ART_BIG || mode == TOP_LYRICS;
+		ui_spinner(big ? ART_BIG / 2 : SCREEN_TOP_W / 2,
+		           FICHA_TOP + (big ? ART_BIG : ART_SIZE) / 2,
 		           spinner_step());
+	}
 	drawn_spinning = spinner_shows(mode);
 	drawn_step = spinner_step();
 	drawn_mode = mode;
