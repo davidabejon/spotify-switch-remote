@@ -735,6 +735,7 @@ player_info player_snapshot(void)
 		.duration_s = duration,
 		.download_pct = percent > 100 ? 100 : percent,
 		.seekable = player_seekable(),
+		.refused = player.error_id == STR_ERR_KEY_REFUSED_ACCOUNT,
 		.error = player.error_id != STR_COUNT ? tr(player.error_id)
 		                                      : player.error,
 		.saved = dl_track_button(dl_known, dl_now, dl_alone, false),

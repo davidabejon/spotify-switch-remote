@@ -405,6 +405,10 @@ static ui_rect failed_notice_rect(void)
  * the screen, and the D-pad still skips. */
 static bool failed_skips_fit(void)
 {
+	/* The account's refusal has the whole screen, and no other track to
+	 * skip to. */
+	if (info.refused)
+		return false;
 	ui_rect notice = failed_notice_rect();
 	return notice.y + notice.h + SP_1 <=
 	       player_failed_skip_rect(PLAYER_CONTROL_PREV).y;
@@ -887,6 +891,39 @@ bool view_player_dirty(void)
 
 /* --- Drawing ---------------------------------------------------------- */
 
+/* The account's refusal: it will not pass, so it is the whole screen's,
+ * centred and large, over the ficha's logo too. */
+#define REFUSED_TITLE_SCALE 1.1f
+#define REFUSED_BODY_SCALE  0.9f
+
+static void draw_refused(const C2D_Image *icon)
+{
+	ui_rect r = { PLAYER_LEFT, FICHA_TOP, PLAYER_RIGHT - PLAYER_LEFT,
+	              FICHA_BOTTOM - FICHA_TOP };
+	ui_rect face = ui_bevel_rect(r, COL_CORAL, COL_CORAL_LUZ,
+	                             COL_CORAL_OSC, false);
+	int width = face.w - 2 * SP_6;
+	int line = ui_line_height(REFUSED_BODY_SCALE);
+	/* Wrapping leaves each line a little short of the width. */
+	int text = ui_px_ceil(ui_text_width(&failed_body,
+	                                    REFUSED_BODY_SCALE));
+	int lines = (text + text / 10) / width + 1;
+	int title = ui_line_height(REFUSED_TITLE_SCALE);
+	int height = ICON_S * 3 / 2 + SP_2 + title + SP_4 + lines * line;
+	int y = face.y + (face.h - height) / 2;
+	int cx = face.x + face.w / 2;
+	C2D_ImageTint tint;
+	C2D_PlainImageTint(&tint, COL_TINTA, 1.0f);
+	C2D_DrawImageAt(*icon, cx - ICON_S * 3 / 4, y, 0.0f, &tint,
+	                1.5f, 1.5f);
+	y += ICON_S * 3 / 2 + SP_2;
+	ui_text_centered(&failed_title, cx, y + title / 2, REFUSED_TITLE_SCALE,
+	                 COL_TINTA);
+	y += title + SP_4;
+	ui_text_wrapped_centered(&failed_body, cx, y, REFUSED_BODY_SCALE,
+	                         COL_TINTA, width);
+}
+
 /* A link (STYLES.md 5.14): text, not a button. At rest it is
  * plain text in `rest`; pressed (6.3) the text turns `lima` and gets a
  * BEVEL_W underline in the same colour, with no panel and no shift, so it
@@ -1150,8 +1187,11 @@ void view_player_draw_bottom(void)
 		break;
 	case PLAYER_PHASE_FAILED: {
 		C2D_Image icon = icon_image(ICON_ERROR);
-		ui_notice(failed_notice_rect(), true, &icon, &failed_title,
-		          &failed_body);
+		if (info.refused)
+			draw_refused(&icon);
+		else
+			ui_notice(failed_notice_rect(), true, &icon, &failed_title,
+			          &failed_body);
 		if (failed_skips_fit() && (look.has_prev || look.has_next))
 			draw_skips(&look, player_failed_skip_rect);
 		break;
