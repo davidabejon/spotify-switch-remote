@@ -805,7 +805,8 @@ class ClusterState:
         return min(pos, num(p.get("duration")) or pos)
 
     def show(self):
-        devices = self.cluster.get("device") or {}
+        # JSON names the map "devices"; the protobuf field is "device".
+        devices = self.cluster.get("devices") or self.cluster.get("device") or {}
         say("devices (%d):" % len(devices))
         for did, d in devices.items():
             kind = d.get("device_type", 0)
