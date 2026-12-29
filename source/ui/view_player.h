@@ -52,6 +52,9 @@ typedef struct {
 	 * known and its whole file downloaded. */
 	bool seekable;
 	const char *error;      /* when failed */
+	/* Failed because Spotify refuses the account every key: no other
+	 * track would play either. */
+	bool refused;
 	/* Where the track is in the downloads, and its share while it
 	 * downloads (sampled with the clock, as download_pct). */
 	dl_button saved;
