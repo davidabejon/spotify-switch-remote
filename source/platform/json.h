@@ -38,6 +38,19 @@ bool json_path(const char *json, size_t len, const char *path,
 bool json_item_next(const char *arr, size_t len, size_t *cursor,
                     const char **out, size_t *outlen);
 
+/* Walks the members of the object slice `obj`, one per call, for objects
+ * whose keys are not known ahead (a map by id). `cursor` starts at 0. The
+ * key is handed back with its quotes, for json_slice_str. False at the end,
+ * or when the object is cut short or malformed. */
+bool json_pair_next(const char *obj, size_t len, size_t *cursor,
+                    const char **key, size_t *keylen,
+                    const char **out, size_t *outlen);
+
+/* Whether `json` opens with one whole value: nothing in it is cut short.
+ * The walkers above stop quietly at a cut, so check this first where half
+ * an answer must not pass for a short one. */
+bool json_complete(const char *json, size_t len);
+
 /* A string or an integer at a dotted path of an object slice. */
 bool json_member_str(const char *json, size_t len, const char *path,
                      char *out, size_t outlen);

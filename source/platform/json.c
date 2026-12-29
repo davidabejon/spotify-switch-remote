@@ -390,6 +390,58 @@ bool json_item_next(const char *arr, size_t len, size_t *cursor,
 	return true;
 }
 
+bool json_pair_next(const char *obj, size_t len, size_t *cursor,
+                    const char **key, size_t *keylen,
+                    const char **out, size_t *outlen)
+{
+	if (!obj || !cursor)
+		return false;
+	const char *e = obj + len;
+	const char *p;
+	if (*cursor == 0) {
+		p = skip_ws(obj, e);
+		if (p >= e || *p != '{')
+			return false;
+		p++;
+	} else {
+		p = obj + *cursor;
+	}
+	p = skip_ws(p, e);
+	if (p < e && *p == ',')
+		p = skip_ws(p + 1, e);
+	if (p >= e || *p != '"')
+		return false;
+	const char *k = p;
+	const char *ke = skip_value(p, e);
+	if (!ke)
+		return false;
+	p = skip_ws(ke, e);
+	if (p >= e || *p != ':')
+		return false;
+	p = skip_ws(p + 1, e);
+	const char *ve = skip_value(p, e);
+	if (!ve)
+		return false;
+	if (key)
+		*key = k;
+	if (keylen)
+		*keylen = (size_t)(ke - k);
+	if (out)
+		*out = p;
+	if (outlen)
+		*outlen = (size_t)(ve - p);
+	*cursor = (size_t)(ve - obj);
+	return true;
+}
+
+bool json_complete(const char *json, size_t len)
+{
+	if (!json)
+		return false;
+	const char *e = json + len;
+	return skip_value(skip_ws(json, e), e) != NULL;
+}
+
 bool json_member_str(const char *json, size_t len, const char *path,
                      char *out, size_t outlen)
 {
