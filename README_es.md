@@ -77,7 +77,9 @@ duración de cada pista que reproduces. Se desactiva en
 ## Compilar
 
 Instala [devkitPro](https://devkitpro.org/) con `switch-dev`, además de los
-paquetes `switch-sdl2` y `switch-sdl2_ttf`, y Python 3.
+paquetes `switch-sdl2` y `switch-sdl2_ttf`, y Python 3. **libnx debe ser 4.10.0 o
+posterior**: lo compilado con una anterior se cierra con error en el firmware y
+Atmosphère actuales.
 
 ```sh
 python tools/fetch_deps.py   # mbedTLS 3.6.7, stb_vorbis, qrcodegen

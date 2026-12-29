@@ -76,7 +76,8 @@ length of each track you play. Turn it off in **Settings → Playback → Lyrics
 ## Building
 
 Install [devkitPro](https://devkitpro.org/) with `switch-dev`, plus the
-`switch-sdl2` and `switch-sdl2_ttf` packages, and Python 3.
+`switch-sdl2` and `switch-sdl2_ttf` packages, and Python 3. **libnx must be 4.10.0 or
+newer**: builds against an older one crash on current firmware and Atmosphère.
 
 ```sh
 python tools/fetch_deps.py   # mbedTLS 3.6.7, stb_vorbis, qrcodegen
