@@ -1,0 +1,277 @@
+#include "top_now.h"
+
+#include "draw.h"
+#include "icons.h"
+#include "lang.h"
+#include "marquee_logic.h"
+#include "now_layout.h"
+#include "player_logic.h"
+#include "theme.h"
+#include "ui_font.h"
+
+#include <citro2d.h>
+
+#include <stdio.h>
+
+#define STATIC_GLYPHS 64
+#define TRACK_GLYPHS (3 * UI_FIELD_SIZE)
+#define TIME_GLYPHS 24
+/* The title and up to two lines under it. */
+#define HEADER_TEXTS 3
+
+static C2D_TextBuf static_buf, track_buf, time_buf;
+static C2D_Text finished_text;
+static C2D_Text title_text, artist_text, album_text;
+static C2D_Text elapsed_text, duration_text;
+static bool has_album;
+/* Each header text's width, title first, and when they were parsed: the
+ * start of their marquees (5.15). */
+static int text_w[HEADER_TEXTS];
+static u64 parsed_ms;
+
+/* What was parsed, to parse again only on a change. */
+static lang_id parsed_lang = LANG_COUNT;
+static unsigned parsed_serial = ~0u;
+static const sp_track *parsed_track;
+static unsigned parsed_elapsed = ~0u, parsed_duration = ~0u;
+
+static player_info info;
+static player_download_sample download;
+
+typedef struct {
+	player_phase phase;
+	unsigned serial;
+	unsigned elapsed, duration, download;
+	lang_id lang;
+	int rolls[HEADER_TEXTS];   /* -1: a text that fits, or none */
+} now_look;
+static now_look drawn;
+static bool drawn_valid;
+
+/* --- Lifetime --------------------------------------------------------- */
+
+bool top_now_init(void)
+{
+	static_buf = C2D_TextBufNew(STATIC_GLYPHS);
+	track_buf = C2D_TextBufNew(TRACK_GLYPHS);
+	time_buf = C2D_TextBufNew(TIME_GLYPHS);
+	if (!static_buf || !track_buf || !time_buf) {
+		top_now_exit();
+		return false;
+	}
+	return true;
+}
+
+void top_now_exit(void)
+{
+	C2D_TextBuf *bufs[] = { &static_buf, &track_buf, &time_buf };
+	for (size_t i = 0; i < sizeof(bufs) / sizeof(bufs[0]); i++) {
+		if (*bufs[i])
+			C2D_TextBufDelete(*bufs[i]);
+		*bufs[i] = NULL;
+	}
+	parsed_lang = LANG_COUNT;
+	parsed_serial = ~0u;
+	parsed_track = NULL;
+	parsed_elapsed = parsed_duration = ~0u;
+	drawn_valid = false;
+}
+
+void top_now_set(const player_info *next)
+{
+	bool tick = next->elapsed_s != info.elapsed_s ||
+	            next->phase != info.phase || next->serial != info.serial;
+	info = *next;
+	/* Only the fields above are read: the error and the stage belong to
+	 * the bottom screen. */
+	info.error = NULL;
+	player_sample_download(&download, tick, info.download_pct);
+}
+
+void top_now_invalidate(void)
+{
+	drawn_valid = false;
+}
+
+/* --- Text ------------------------------------------------------------- */
+
+static void parse(C2D_Text *text, C2D_TextBuf buf, const char *string)
+{
+	ui_parse(text, buf, string);
+	C2D_TextOptimize(text);
+}
+
+/* The whole string: one too wide for the column rolls instead of being
+ * cut, as on a detail's card. */
+static void parse_header(C2D_Text *text, int i, const char *string,
+                         float scale)
+{
+	parse(text, track_buf, string);
+	text_w[i] = ui_px_ceil(ui_text_width(text, scale));
+}
+
+static void parse_track(void)
+{
+	C2D_TextBufClear(track_buf);
+	const sp_track *t = info.track;
+	const char *name = t && t->name[0] ? t->name : tr(STR_UNTITLED);
+	const char *artist = t && t->artist[0] ? t->artist
+	                                       : tr(STR_UNKNOWN_ARTIST);
+	parse_header(&title_text, 0, name, TXT_TITULO);
+	parse_header(&artist_text, 1, artist, TXT_CUERPO);
+	has_album = t && t->album[0];
+	text_w[2] = 0;
+	if (has_album)
+		parse_header(&album_text, 2, t->album, TXT_CUERPO);
+	parsed_ms = osGetTime();
+}
+
+static void parse_times(void)
+{
+	C2D_TextBufClear(time_buf);
+	char text[16];
+	player_format_time(info.elapsed_s, text, sizeof(text));
+	parse(&elapsed_text, time_buf, text);
+	player_format_time(info.duration_s, text, sizeof(text));
+	parse(&duration_text, time_buf, text);
+}
+
+static void ensure_parsed(void)
+{
+	bool lang_changed = parsed_lang != lang_get();
+	if (lang_changed) {
+		C2D_TextBufClear(static_buf);
+		parse(&finished_text, static_buf, tr(STR_PLAYER_FINISHED_TITLE));
+	}
+	if (lang_changed || parsed_serial != info.serial ||
+	    parsed_track != info.track) {
+		parse_track();
+		parsed_serial = info.serial;
+		parsed_track = info.track;
+	}
+	if (parsed_elapsed != info.elapsed_s ||
+	    parsed_duration != info.duration_s) {
+		parse_times();
+		parsed_elapsed = info.elapsed_s;
+		parsed_duration = info.duration_s;
+	}
+	parsed_lang = lang_get();
+}
+
+/* --- State ------------------------------------------------------------ */
+
+static now_look current_look(void)
+{
+	now_look look;
+	look.phase = info.phase;
+	look.serial = info.serial;
+	look.elapsed = info.elapsed_s;
+	look.duration = info.duration_s;
+	look.download = download.shown;
+	look.lang = lang_get();
+	unsigned ms = (unsigned)(osGetTime() - parsed_ms);
+	for (int i = 0; i < HEADER_TEXTS; i++)
+		look.rolls[i] = marquee_roll(ms, text_w[i], now_text_w());
+	return look;
+}
+
+static bool same_look(const now_look *a, const now_look *b)
+{
+	for (int i = 0; i < HEADER_TEXTS; i++)
+		if (a->rolls[i] != b->rolls[i])
+			return false;
+	return a->phase == b->phase && a->serial == b->serial &&
+	       a->elapsed == b->elapsed && a->duration == b->duration &&
+	       a->download == b->download && a->lang == b->lang;
+}
+
+bool top_now_dirty(const artwork_state *art)
+{
+	if (!drawn_valid || artwork_dirty(art))
+		return true;
+	now_look look = current_look();
+	return !same_look(&look, &drawn);
+}
+
+/* --- Drawing ---------------------------------------------------------- */
+
+static void draw_bar(const now_look *look)
+{
+	int meta_h = ui_line_height(TXT_META);
+	int cy = now_times_cy(meta_h);
+	bool finished = look->phase == PLAYER_PHASE_FINISHED;
+	ui_rect r = now_progress_rect(meta_h);
+	/* "Track finished" instead of the times. */
+	if (finished) {
+		ui_text_centered(&finished_text, SCREEN_TOP_W / 2, cy, TXT_META,
+		                 COL_TEXTO_2);
+	} else {
+		ui_text(&elapsed_text, r.x, cy, TXT_META, COL_TEXTO_2);
+		int w = ui_px_ceil(ui_text_width(&duration_text, TXT_META));
+		ui_text(&duration_text, r.x + r.w - w, cy, TXT_META, COL_TEXTO_2);
+	}
+	ui_progress(r, player_permille(look->download, 100),
+	            player_progress_permille(finished, look->elapsed,
+	                                     look->duration),
+	            UI_HANDLE_NONE);
+}
+
+/* Centred when it fits (`roll` < 0), else rolling across the column. */
+static void header_text(const C2D_Text *text, int cy, float scale, u32 color,
+                        int roll)
+{
+	if (roll < 0)
+		ui_text_centered(text, SCREEN_TOP_W / 2, cy, scale, color);
+	else
+		ui_text_marquee(text, now_text_x(), cy, scale, color, now_text_w(),
+		                roll, SCREEN_TOP_W);
+}
+
+void top_now_draw_header(artwork_state *art, ui_rect cover,
+                         const C2D_Text *title, const C2D_Text *const *lines,
+                         int count, const int *rolls, int icon,
+                         const C2D_Text *const *meta, int meta_count)
+{
+	int title_h = ui_line_height(TXT_TITULO);
+	int body_h = ui_line_height(TXT_CUERPO);
+	int meta_h = ui_line_height(TXT_META);
+	count = now_clamp_lines(count, NOW_LINES);
+	meta_count = meta ? now_clamp_lines(meta_count, ARTIST_BIO_LINES) : 0;
+
+	artwork_draw_or(art, cover, ART_SHADOW_OFF, icon);
+	int y = cover.y + cover.h + SP_2;
+	/* Many lines sit closer rather than run past the column's foot. */
+	int room = FICHA_BOTTOM - y - title_h;
+	if (count > 0 && count * body_h > room)
+		body_h = room / count;
+	header_text(title, y + title_h / 2, TXT_TITULO, COL_TEXTO,
+	            rolls ? rolls[0] : -1);
+	y += title_h;
+	for (int i = 0; i < count; i++, y += body_h)
+		header_text(lines[i], y + body_h / 2, TXT_CUERPO, COL_TEXTO_2,
+		            rolls ? rolls[1 + i] : -1);
+	y += SP_1;
+	/* A paragraph, already wrapped to the column: left aligned. */
+	for (int i = 0; i < meta_count; i++, y += meta_h)
+		ui_text(meta[i], now_text_x(), y + meta_h / 2, TXT_META,
+		        COL_TEXTO_2);
+}
+
+void top_now_draw_cover(artwork_state *art)
+{
+	artwork_draw_or(art, now_big_art_rect(), ART_SHADOW_OFF, ICON_NOTE);
+}
+
+void top_now_draw(artwork_state *art)
+{
+	ensure_parsed();
+	now_look look = current_look();
+
+	const C2D_Text *lines[] = { &artist_text, &album_text };
+	top_now_draw_header(art, now_art_rect(), &title_text, lines,
+	                    has_album ? 2 : 1, look.rolls, ICON_NOTE, NULL, 0);
+	draw_bar(&look);
+
+	drawn = look;
+	drawn_valid = true;
+}

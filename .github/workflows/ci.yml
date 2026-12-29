@@ -1,0 +1,22 @@
+name: Build
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  nro:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned dependencies
+        run: python3 tools/fetch_deps.py
+      - name: Build
+        run: make -j"$(nproc)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spotify-switch
+          path: spotify-switch.nro
