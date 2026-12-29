@@ -119,6 +119,11 @@ const char *C2D_TextParse(C2D_Text *text, C2D_TextBuf buf, const char *str);
 static inline void C2D_TextOptimize(const C2D_Text *text) { (void)text; }
 void C2D_TextGetDimensions(const C2D_Text *text, float sx, float sy,
                            float *width, float *height);
+/* Text drawn from now on is rendered at `scale` and stretched to the size
+ * each draw asks for, for one that grows or shrinks: rendering every size
+ * in between is far too slow. 0 to render each at its own again. */
+void gfx_text_raster(float scale);
+
 /* Then, by flags: u32 colour (C2D_WithColor), double wrap width in units
  * (C2D_WordWrap). `y` is the top of the line. */
 void C2D_DrawText(const C2D_Text *text, u32 flags, float x, float y, float z,

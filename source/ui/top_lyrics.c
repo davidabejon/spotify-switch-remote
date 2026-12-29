@@ -337,20 +337,25 @@ static u32 with_alpha(u32 color, float alpha)
 	return (color & 0x00FFFFFFu) | ((u32)lroundf(alpha * 255.0f) << 24);
 }
 
-/* A row over a 1 px `tinta` outline, which keeps its letters apart from the
- * cover behind: citro2d has none, so the row is drawn once off each corner
- * first. Squared, the outline's `alpha` fades with the letters instead of
- * piling up dark under them. */
-static void outlined_row(const C2D_Text *text, int cy, float scale, u32 ink,
+/* A row, its middle `cy` down, over a 1 px `tinta` outline, which keeps its
+ * letters apart from the cover behind: citro2d has none, so the row is drawn
+ * once off each corner first. Squared, the outline's `alpha` fades with the
+ * letters instead of piling up dark under them. `cy` is not rounded: a
+ * sliding row moves by pixels, not by units. */
+static void outlined_row(const C2D_Text *text, float cy, float scale, u32 ink,
                          float alpha)
 {
 	u32 edge = with_alpha(COL_TINTA, alpha * alpha);
 	ui_rect area = lyrics_area();
-	int cx = area.x + area.w / 2;
+	float cx = area.x + area.w / 2;
+	/* The font's line at scale 1 is 30 units (compat/citro2d.h). */
+	float y = cy - 15.0f * scale;
+	u32 flags = C2D_WithColor | C2D_AlignCenter;
 	for (int i = 0; i < 4; i++)
-		ui_text_centered(text, cx + (i & 1 ? OUTLINE_W : -OUTLINE_W),
-		                 cy + (i & 2 ? OUTLINE_W : -OUTLINE_W), scale, edge);
-	ui_text_centered(text, cx, cy, scale, ink);
+		C2D_DrawText(text, flags, cx + (i & 1 ? OUTLINE_W : -OUTLINE_W),
+		             y + (i & 2 ? OUTLINE_W : -OUTLINE_W), 0.0f, scale,
+		             scale, edge);
+	C2D_DrawText(text, flags, cx, y, 0.0f, scale, scale, ink);
 }
 
 /* The cover at `fade`: it stays where it is and turns soft and veiled
@@ -384,8 +389,12 @@ void top_lyrics_draw(artwork_state *art)
 {
 	if (!doc)
 		return;
-	if (!parsed)
+	if (!parsed) {
 		parse_page();
+		/* The slide starts once its verses are ready. */
+		if (moving)
+			moved_ms = osGetTime();
+	}
 	float fade = fade_now();
 	if (fading && osGetTime() - fade_ms >= LYRICS_FADE_MS)
 		fading = false;
@@ -404,12 +413,15 @@ void top_lyrics_draw(artwork_state *art)
 			continue;
 		float big = lyrics_mix(rows[i].big_from, rows[i].big_to, t);
 		float scale = lyrics_mix(TXT_CUERPO, CURRENT_SCALE, big);
+		/* One rendering through the whole slide, stretched. */
+		gfx_text_raster(big > 0.0f ? CURRENT_SCALE : TXT_CUERPO);
 		float h = lyrics_mix(ui_line_height(TXT_CUERPO),
 		                     ui_line_height(CURRENT_SCALE), big);
 		float y = lyrics_mix(rows[i].y_from, rows[i].y_to, t);
-		outlined_row(&texts[i], area.y + (int)lroundf(y + h / 2), scale,
+		outlined_row(&texts[i], area.y + y + h / 2, scale,
 		             blend(rest, CURRENT_INK, big, alpha), alpha);
 	}
+	gfx_text_raster(0.0f);
 	if (t >= 1.0f)
 		moving = false;
 	/* 5.11: only for a page that does not fit. */

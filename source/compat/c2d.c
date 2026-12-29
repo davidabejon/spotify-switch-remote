@@ -557,6 +557,7 @@ static cached_line *line_texture(const char *s, size_t len, int px)
 	c->hash = hash;
 	c->used = ++cache_clock;
 	SDL_SetTextureBlendMode(c->tex, SDL_BLENDMODE_BLEND);
+	SDL_SetTextureScaleMode(c->tex, SDL_ScaleModeLinear);
 	return c;
 }
 
@@ -653,30 +654,44 @@ void C2D_TextGetDimensions(const C2D_Text *text, float sx, float sy,
 		*height = text->lines * LINE_UNITS * sy;
 }
 
+static float raster_scale;
+
+void gfx_text_raster(float scale)
+{
+	raster_scale = scale;
+}
+
+/* `ratio`: how much the rendered line is stretched. */
 static void draw_line(const char *s, size_t len, int px, float x, float y,
-                      float scale, u32 flags, u32 color)
+                      float scale, float ratio, u32 flags, u32 color)
 {
 	if (!len)
 		return;
 	cached_line *c = line_texture(s, len, px);
 	if (!c)
 		return;
-	int left = (int)SDL_lroundf((x + origin_x) * S);
+	float w = c->w * ratio;
+	float left = (x + origin_x) * S;
 	if (flags & C2D_AlignCenter)
-		left -= c->w / 2;
+		left -= w / 2;
 	else if (flags & C2D_AlignRight)
-		left -= c->w;
+		left -= w;
 	/* The face's own height centred in the line's cell: what overhangs it
 	 * spills out on its side. */
-	int cell = (int)SDL_lroundf(LINE_UNITS * scale * S);
+	float cell = LINE_UNITS * scale * S;
 	int body = c->h - c->over.above - c->over.below;
-	int top = (int)SDL_lroundf((y + origin_y) * S) + (cell - body) / 2 -
-	          c->over.above;
+	float top = (y + origin_y) * S + (cell - body * ratio) / 2 -
+	            c->over.above * ratio;
 	SDL_Color col = sdl_color(color);
 	SDL_SetTextureColorMod(c->tex, col.r, col.g, col.b);
 	SDL_SetTextureAlphaMod(c->tex, col.a);
-	SDL_Rect dst = { left, top, c->w, c->h };
-	SDL_RenderCopy(renderer, c->tex, NULL, &dst);
+	SDL_FRect dst = { left, top, w, c->h * ratio };
+	/* At its own size, on whole pixels: between them it would blur. */
+	if (ratio == 1.0f) {
+		dst.x = SDL_roundf(left);
+		dst.y = SDL_roundf(top);
+	}
+	SDL_RenderCopyF(renderer, c->tex, NULL, &dst);
 }
 
 /* How many bytes of `s` (one paragraph) go on a line `width` px wide. */
@@ -721,7 +736,8 @@ void C2D_DrawText(const C2D_Text *text, u32 flags, float x, float y, float z,
 	va_end(args);
 	if (!text->str)
 		return;
-	int px = font_px(sx);
+	float base = raster_scale > 0 ? raster_scale : sx;
+	int px = font_px(base);
 	sized_font *f = font_of(px);
 	const char *s = text->str;
 	for (;;) {
@@ -729,7 +745,7 @@ void C2D_DrawText(const C2D_Text *text, u32 flags, float x, float y, float z,
 		size_t len = end ? (size_t)(end - s) : strlen(s);
 		do {
 			size_t n = wrap > 0 ? wrap_at(f, s, len, (int)(wrap * S)) : len;
-			draw_line(s, n, px, x, y, sx, flags, color);
+			draw_line(s, n, px, x, y, sx, sx / base, flags, color);
 			y += LINE_UNITS * sx;
 			s += n;
 			len -= n;
