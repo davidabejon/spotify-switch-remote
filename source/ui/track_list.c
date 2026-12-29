@@ -330,6 +330,16 @@ bool track_list_text_stale(const track_list *l)
 	return l->stale || l->moved || l->parsed_lang != lang_get();
 }
 
+static float title_scale(const track_list *l)
+{
+	return l->compact ? TXT_CUERPO : TXT_CABEZA;
+}
+
+static float artist_scale(const track_list *l)
+{
+	return l->compact ? TXT_META : TXT_CUERPO;
+}
+
 /* Lays out row `index` in its slot. */
 static void parse_row(track_list *l, int index, int width)
 {
@@ -367,7 +377,7 @@ static void parse_row(track_list *l, int index, int width)
 	/* The duration is never cut (5.3): the title makes room. */
 	int title_width = width - ui_px_ceil(l->duration_width[w]) - SP_2;
 	ui_parse_fitted(&l->title[w], l->buf[w], l->scratch, track_name(t),
-	                TXT_CABEZA, title_width);
+	                title_scale(l), title_width);
 	char sub[192];
 	if (r && r->search) {
 		/* A search result says what it is: "Artist", "Album · <its
@@ -408,8 +418,8 @@ static void parse_row(track_list *l, int index, int width)
 	} else {
 		snprintf(sub, sizeof(sub), "%s", track_artist(t));
 	}
-	ui_parse_fitted(&l->artist[w], l->buf[w], l->scratch, sub, TXT_CUERPO,
-	                width);
+	ui_parse_fitted(&l->artist[w], l->buf[w], l->scratch, sub,
+	                artist_scale(l), width);
 	if (l->style == TRACK_LIST_NUMBERS) {
 		snprintf(text, sizeof(text), "%d", index + 1);
 		parse(&l->number[w], l->buf[w], text);
@@ -820,10 +830,13 @@ static void draw_row(const track_list *l, ui_rect row, int index,
 	if (l->slot_row[w] != index)
 		return;
 	int x = list_text_x(row);
-	int title_cy = row.y + SP_1 + ui_line_height(TXT_CABEZA) / 2;
-	int artist_cy = row.y + row.h - SP_1 - ui_line_height(TXT_CUERPO) / 2;
-	ui_text(&l->title[w], x, title_cy, TXT_CABEZA, title_ink);
-	ui_text(&l->artist[w], x, artist_cy, TXT_CUERPO, meta_ink);
+	/* Compact, where the Playing tab's rows have them. */
+	int title_cy = l->compact ? row.y + row.h / 2 - 7
+	               : row.y + SP_1 + ui_line_height(TXT_CABEZA) / 2;
+	int artist_cy = l->compact ? row.y + row.h / 2 + 8
+	                : row.y + row.h - SP_1 - ui_line_height(TXT_CUERPO) / 2;
+	ui_text(&l->title[w], x, title_cy, title_scale(l), title_ink);
+	ui_text(&l->artist[w], x, artist_cy, artist_scale(l), meta_ink);
 	int duration_x = row.x + row.w - SP_2 - ui_px_ceil(l->duration_width[w]);
 	ui_text(&l->duration[w], duration_x, title_cy, TXT_META, meta_ink);
 	if (r && r->off) {

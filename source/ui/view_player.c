@@ -1127,6 +1127,12 @@ static void draw_hints(const player_look *look)
 	ui_button_bar(player_hints_rect(), hints, n);
 }
 
+void view_player_claim_thumbs(void)
+{
+	ensure_parsed();
+	thumbs_client_frame(&next_thumbs);
+}
+
 void view_player_draw_bottom(void)
 {
 	ensure_parsed();

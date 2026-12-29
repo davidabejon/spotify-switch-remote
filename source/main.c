@@ -639,6 +639,13 @@ void frame(void)
 		settings_refresh(&info);
 		update_badge();
 		announce_tick();
+		/* Before drawing: a page just shown has its covers at once. */
+		if (active_tab == TAB_PLAYER && !details_active(active_tab)) {
+			if (queue_open)
+				view_queue_claim_thumbs();
+			else
+				view_player_claim_thumbs();
+		}
 		changed = tabbar_dirty() || top_dirty(active_tab, &cover_art) ||
 		          announce_dirty();
 		if (details_active(active_tab))

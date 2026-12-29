@@ -111,6 +111,9 @@ void view_player_enter(void);
  * until the next call. */
 void view_player_set(const player_info *info);
 
+/* As view_queue_claim_thumbs, for the covers of up next. */
+void view_player_claim_thumbs(void);
+
 /* Once per frame, after hidScanInput. START and the tabs stay with the
  * caller. */
 player_action view_player_update(u32 down);

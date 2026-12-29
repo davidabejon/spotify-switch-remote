@@ -59,6 +59,10 @@ void view_queue_enter(void);
 /* The queue now. Before view_queue_update and view_queue_dirty. */
 void view_queue_set(const queue_info *info);
 
+/* Takes the covers' pool before a frame draws the page, so the ones
+ * already fetched show in its first frame. */
+void view_queue_claim_thumbs(void);
+
 /* Once per frame, after hidScanInput. START and the tabs stay with the
  * caller. */
 queue_view_action view_queue_update(u32 down);

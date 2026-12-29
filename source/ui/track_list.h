@@ -81,6 +81,9 @@ typedef struct {
 	/* The queue: it says which row plays, and the ones before it are
 	 * dimmed. Other lists find the row by track_list_set_playing's URI. */
 	bool is_queue;
+	/* Its rows' texts in the smaller sizes, as the Playing tab's up
+	 * next: the queue's page. */
+	bool compact;
 	int count;
 	int selected;
 	int first;             /* first visible slot: scroll / LIST_PITCH */
