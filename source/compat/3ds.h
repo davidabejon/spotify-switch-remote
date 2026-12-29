@@ -58,6 +58,8 @@ void svcSleepThread(s64 ns);
 #endif
 
 /* --- Locks and events -------------------------------------------------- */
+/* A libnx mutex: unlocked is 0, not 1 as in libctru, so a static one needs
+ * no initializer. */
 typedef u32 LightLock;
 void LightLock_Init(LightLock *lock);
 void LightLock_Lock(LightLock *lock);

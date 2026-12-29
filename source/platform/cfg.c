@@ -21,9 +21,9 @@
 static char path[320];
 /* The file is read and rewritten whole, through one fixed temp file: the
  * main thread (the language) and the player's preparation thread (a renewed
- * refresh token) must not do it at once. 1 is LightLock_Init's unlocked
- * value, so the lock works before anything has run. */
-static LightLock file_lock = 1;
+ * refresh token) must not do it at once. Unlocked from the start, so it
+ * works before anything has run. */
+static LightLock file_lock; /* zero: unlocked */
 
 /* The temp file every write goes through. */
 static void tmp_path(char *out, size_t outlen)
@@ -220,8 +220,8 @@ typedef struct {
 	bool used;
 } pending_entry;
 
-/* Under pending_lock. 1 is LightLock_Init's unlocked value. */
-static LightLock pending_lock = 1;
+/* Under pending_lock. */
+static LightLock pending_lock; /* zero: unlocked */
 static pending_entry pending[PENDING_MAX];
 static LightEvent writer_wake;
 static Thread writer;

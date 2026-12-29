@@ -75,8 +75,8 @@ static struct {
 /* SOC has no cancellable resolver. Keep at most one outstanding lookup, with
  * owned arguments, and join it before socExit() can tear down the service.
  * Every thread that connects shares this slot, so dns_lock is held for a
- * whole resolution. 1 is LightLock_Init's unlocked value. */
-static LightLock dns_lock = 1;
+ * whole resolution. */
+static LightLock dns_lock; /* zero: unlocked */
 static struct {
 	Thread thread;
 	struct addrinfo *result;
