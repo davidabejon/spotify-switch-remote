@@ -38,6 +38,8 @@ void thumbs_exit(void);
  * or empty, show the placeholder. Starts the worker when there is
  * something to fetch. */
 void thumbs_set_urls(const char *const *urls, int count);
+/* The connection is back: the covers that failed are fetched again. */
+void thumbs_retry_failed(void);
 /* The first visible row: the fetch priority follows the scroll. */
 void thumbs_set_window(int first);
 

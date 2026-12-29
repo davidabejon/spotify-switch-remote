@@ -88,6 +88,8 @@ void artwork_draw_or(artwork_state *artwork, ui_rect box, int shadow,
                      int icon);
 /* Forces a repaint, for when something else (an applet such as the software
  * keyboard) may have drawn over the top screen. */
+/* Fetches again a wanted cover that did not come. */
+void artwork_retry(artwork_state *artwork);
 void artwork_invalidate(artwork_state *artwork);
 /* Joins the worker and frees the texture. Call before ui_exit. */
 void artwork_close(artwork_state *artwork);

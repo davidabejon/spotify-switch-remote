@@ -1192,12 +1192,53 @@ void tabs_notice(str_id text, bool ok)
 	}
 }
 
+/* Offline, the app connects again by itself: at once when the Wi-Fi comes
+ * back, and while it is up but Spotify cannot be reached, after a wait that
+ * doubles up to the cap. */
+#define AUTO_RECONNECT_MIN_MS 3000
+#define AUTO_RECONNECT_MAX_MS 30000
+static u64 auto_at;
+static unsigned auto_delay;
+/* The attempt running was not asked for: it fails in silence. */
+static bool auto_attempt;
+
+static void auto_reconnect_reset(void)
+{
+	auto_delay = AUTO_RECONNECT_MIN_MS;
+	auto_at = osGetTime() + auto_delay;
+	auto_attempt = false;
+}
+
+static void auto_reconnect_poll(void)
+{
+	static int frames;
+	if (net_online || !net_ready || reconnect_running() || ++frames < 60)
+		return;
+	frames = 0;
+	if (wifi_down()) {
+		auto_reconnect_reset();
+		return;
+	}
+	if (osGetTime() < auto_at)
+		return;
+	auto_attempt = true;
+	reconnect_start();
+	auto_at = osGetTime() + auto_delay;
+	auto_delay = auto_delay * 2 > AUTO_RECONNECT_MAX_MS
+	             ? AUTO_RECONNECT_MAX_MS : auto_delay * 2;
+}
+
 /* "Retry connection" offline: with no Wi-Fi it says so at once; with Wi-Fi
  * the start-up runs in the background while the downloads go on playing. */
 static void try_reconnect(void)
 {
-	if (reconnect_running())
+	if (reconnect_running()) {
+		if (auto_attempt)
+			tabs_notice(STR_OFFLINE_CONNECTING, true);
+		auto_attempt = false;
 		return;
+	}
+	auto_attempt = false;
 	if (!net_ready || wifi_down()) {
 		tabs_notice(STR_OFFLINE_STILL, false);
 		return;
@@ -1549,27 +1590,11 @@ static void apply_setting(settings_id id, int value)
 	}
 }
 
-/* Offline stays offline, across restarts too, until the user asks for a
- * connection ("Retry connection", "Reconnect" or pairing again). */
-static bool offline_remembered(void)
-{
-	char value[4];
-	return cfg_get("offline", value, sizeof(value)) &&
-	       strcmp(value, "1") == 0;
-}
-
-static void offline_remember(bool on)
-{
-	if (on != offline_remembered())
-		cfg_set_async("offline", on ? "1" : "0");
-}
-
 /* Connected from the tabs: what an online start does, without stopping
  * what plays. */
 static void go_online(spotify_session *session)
 {
 	net_online = true;
-	offline_remember(false);
 	http_watch_bearer(session->library_token);
 	library_token_reset();
 	tabbar_set_offline(false);
@@ -1584,6 +1609,13 @@ static void go_online(spotify_session *session)
 	view_results_idle();
 	downloads_start(session->host, session->library_token, session->username,
 	                downloads_open_ap);
+	/* What could not be loaded without a connection. */
+	thumbs_retry_failed();
+	artwork_retry(&cover_art);
+	artwork_retry(&detail_art);
+	artwork_retry(&account_art);
+	for (int tab = 0; tab < TAB_COUNT; tab++)
+		details_retry((app_tab)tab);
 	tabs_notice(STR_ONLINE_AGAIN, true);
 	autosync_start();
 	update_schedule();
@@ -1595,8 +1627,8 @@ static void go_offline(spotify_session *session)
 {
 	session_set_offline(session);
 	net_online = false;
-	offline_remember(true);
 	player_give_up();
+	auto_reconnect_reset();
 	tabbar_set_offline(true);
 	view_home_set_offline(true);
 	view_detail_set_offline(true);
@@ -1612,6 +1644,8 @@ static void go_offline(spotify_session *session)
 
 /* Online, Wi-Fi is asked about once a second (ACU answers at once). */
 #define WIFI_CHECK_FRAMES 60
+/* This many checks in a row without it before the tabs go offline. */
+#define WIFI_DOWN_CHECKS 4
 
 /* Wi-Fi missing just after a sleep is the sleep's doing, not a lost
  * connection: the console joins it again by itself (power_wifi_settling).
@@ -1628,8 +1662,14 @@ static bool connection_lost(void)
 	if (!net_online || ++frames < WIFI_CHECK_FRAMES)
 		return false;
 	frames = 0;
-	if (!wifi_down())
+	static int downs;
+	if (!wifi_down()) {
+		downs = 0;
 		return false;
+	}
+	if (++downs < WIFI_DOWN_CHECKS)
+		return false;
+	downs = 0;
 	return !power_wifi_settling(woke, osGetTime(), woke_at);
 }
 
@@ -1644,6 +1684,7 @@ static tabs_exit run_tabs(spotify_session *session, bool still_offline)
 	active_view = VIEW_TABS;
 	view_settings_reset();
 	net_online = session->online;
+	auto_reconnect_reset();
 	tabbar_set_offline(!net_online);
 	view_home_set_offline(!net_online);
 	view_detail_set_offline(!net_online);
@@ -1723,14 +1764,20 @@ static tabs_exit run_tabs(spotify_session *session, bool still_offline)
 		update_poll();
 		if (connection_lost())
 			go_offline(session);
+		auto_reconnect_poll();
 		switch (reconnect_poll(session)) {
 		case RECONNECT_ONLINE:
 			go_online(session);
 			break;
 		case RECONNECT_OFFLINE:
-			tabs_notice(STR_OFFLINE_STILL, false);
+			if (!auto_attempt)
+				tabs_notice(STR_OFFLINE_STILL, false);
 			break;
 		case RECONNECT_RESTART:
+			/* Leaving the tabs stops the music: not for an
+			 * attempt nobody asked for. */
+			if (auto_attempt && top_music_on(player_phase_now()))
+				break;
 			return TABS_RECONNECT;
 		default:
 			break;
@@ -2321,10 +2368,8 @@ int main(int argc, char **argv)
 	for (;;) {
 		login_result login_state;
 		if (!force_pair && credential_stored() &&
-		    (!net_ready || wifi_down() ||
-		     (!reconnecting && offline_remembered()))) {
-			/* No Wi-Fi, or offline when last used: straight to the
-			 * downloads, without touching the network. */
+		    (!net_ready || wifi_down())) {
+			/* No Wi-Fi: straight to the downloads, no timeouts. */
 			login_state = LOGIN_OFFLINE;
 		} else {
 			login_state = run_login(force_pair, &session, &error);
@@ -2336,7 +2381,6 @@ int main(int argc, char **argv)
 		if (login_state == LOGIN_QUIT)
 			goto done;
 		if (login_state == LOGIN_READY || login_state == LOGIN_OFFLINE) {
-			offline_remember(login_state == LOGIN_OFFLINE);
 			if (login_state == LOGIN_OFFLINE) {
 				offline_session(&session);
 			} else {
@@ -2358,8 +2402,6 @@ int main(int argc, char **argv)
 		} else {
 			reconnecting = false;
 			secure_clear(&session, sizeof(session));
-			/* Retrying from the error screen means connecting. */
-			offline_remember(false);
 			login_action choice = run_error(&error, false);
 			if (choice == LOGIN_ACTION_EXIT)
 				goto done;

@@ -1,6 +1,5 @@
 #include "thumbs.h"
 
-#include "app.h"
 #include "art_cache.h"
 #include "art_url.h"
 #include "dl_store.h"
@@ -147,9 +146,6 @@ static bool fetch(http_session **session, const char *url, u8 *texels,
 		if (ok)
 			return true;
 	}
-	/* Offline, only what is on the card or in the cache. */
-	if (!net_online)
-		return false;
 	if (!*session)
 		*session = http_session_open(ART_HOST);
 	if (!*session)
@@ -314,6 +310,22 @@ void thumbs_set_urls(const char *const *list, int n)
 	}
 	count = n;
 	window_first = 0;
+	LightLock_Unlock(&lock);
+	if (work) {
+		start_worker();
+		LightEvent_Signal(&wake);
+	}
+}
+
+void thumbs_retry_failed(void)
+{
+	bool work = false;
+	LightLock_Lock(&lock);
+	for (int i = 0; i < count; i++)
+		if (states[i] == THUMB_FAILED) {
+			states[i] = THUMB_WAITING;
+			work = true;
+		}
 	LightLock_Unlock(&lock);
 	if (work) {
 		start_worker();

@@ -1,6 +1,5 @@
 #include "artwork.h"
 
-#include "app.h"
 #include "art_cache.h"
 #include "art_cache_logic.h"
 #include "art_url.h"
@@ -83,8 +82,7 @@ static void artwork_worker(void *arg)
 			art_cache_put(artwork->url, kept, cached_len);
 		free(kept);
 	}
-	/* Offline, only what is on the card or in the cache. */
-	if (!ok && net_online) {
+	if (!ok) {
 		http_reply reply = {0};
 		int rc = http_get_url(artwork->url, ARTWORK_MAX_BYTES, &reply);
 		if (rc == 0 && reply.status == 200 &&
@@ -289,6 +287,13 @@ void artwork_poll(artwork_state *artwork)
 	artwork->worker_height = 0;
 	artwork->url[0] = '\0';
 	artwork->dirty = true;
+}
+
+void artwork_retry(artwork_state *artwork)
+{
+	if (!artwork->has_texture && artwork->want_url[0] &&
+	    !worker_running(&artwork->task))
+		start_fetch(artwork, artwork->want_url);
 }
 
 void artwork_set_preview(artwork_state *artwork, const char *url)
