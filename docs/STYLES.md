@@ -272,7 +272,8 @@ interactivos y las pestañas en reposo llevan relleno `capa` y contorno, sin rel
 ### 5.7 Barra de progreso
 
 24 px, contorno, pista `capa_alta`, relleno `clorofila` y tirador `texto` de 18×42. Zona
-táctil de 96 de alto. No hay barra de volumen: se usa el volumen de la consola.
+táctil de 96 de alto. No hay barra de volumen: se usa el volumen de la consola. Al controlar
+otro dispositivo, su volumen son dos botones (§7.1).
 
 ### 5.8 Indicador de carga
 
@@ -396,6 +397,12 @@ Sigue la pantalla «Reproduciendo» de Spotify en televisión, con la identidad 
 | Fila inferior | Descarga y letra a la izquierda; aleatorio, anterior, pausa, siguiente y repetición centrados; cola a la derecha |
 
 Los botones de letra y cola llevan su glifo (X, Y), así que la barra de botones no los repite.
+
+El botón «Dispositivos», a la derecha del de letra, está en todas las fases; su glifo (RS, el
+stick derecho pulsado) va en la barra de botones. Abre una página con la lista de filas «Esta
+Switch» y los dispositivos de Spotify Connect. Al controlar otro dispositivo, una línea
+`clorofila` sobre el título dice dónde suena, y «-» y «+» a la izquierda de la cola cambian su
+volumen (cruceta arriba y abajo).
 
 ### 7.2 Cola
 
