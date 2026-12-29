@@ -250,14 +250,16 @@ static void parse_playlist(const detail_doc *d)
 		add_line(tr(STR_PLAYLIST_TYPE));
 	}
 	/* The home tab's preview may not know the length (Liked Songs): no
-	 * line then rather than "0 tracks". */
-	if (d->total_tracks > d->count)
+	 * line then rather than "0 tracks". A card being loaded has no rows
+	 * yet, only the length. */
+	if (!d->preview && d->total_tracks > d->count)
 		snprintf(line, sizeof(line), tr(STR_ALBUM_TRACKS_CUT_FMT), d->count,
 		         d->total_tracks);
-	else if (d->count == 1)
+	else if ((d->preview ? d->total_tracks : d->count) == 1)
 		snprintf(line, sizeof(line), "%s", tr(STR_ALBUM_TRACK_ONE));
 	else
-		snprintf(line, sizeof(line), tr(STR_ALBUM_TRACKS_FMT), d->count);
+		snprintf(line, sizeof(line), tr(STR_ALBUM_TRACKS_FMT),
+		         d->preview ? d->total_tracks : d->count);
 	if (d->count > 0 || d->total_tracks > 0)
 		add_line(line);
 	if (d->resume[0]) {
@@ -310,7 +312,7 @@ static void parse(const detail_doc *d)
 	bio_count = 0;
 	if (d->kind == DETAIL_TRACK) {
 		parse_track(&d->tracks[d->selected]);
-	} else if (d->state == DETAIL_LOADING) {
+	} else if (d->state == DETAIL_LOADING && !d->preview) {
 		/* Nothing known yet but what it is about to be. */
 		set_text(&texts[0], tr(STR_DETAIL_LOADING), TXT_TITULO);
 	} else if (d->state == DETAIL_FAILED) {

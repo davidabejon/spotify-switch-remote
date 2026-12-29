@@ -329,8 +329,10 @@ static void apply_album(detail_doc *d)
 	const sp_album *a = &job.album;
 	snprintf(d->title, sizeof(d->title), "%s", a->name);
 	snprintf(d->subtitle, sizeof(d->subtitle), "%s", a->artist);
-	snprintf(d->art, sizeof(d->art), "%s", a->art_large);
-	snprintf(d->art_small, sizeof(d->art_small), "%s", a->art_small);
+	if (!d->art[0])
+		snprintf(d->art, sizeof(d->art), "%s", a->art_large);
+	if (!d->art_small[0])
+		snprintf(d->art_small, sizeof(d->art_small), "%s", a->art_small);
 	snprintf(d->label, sizeof(d->label), "%s", a->label);
 	d->year = a->year;
 	d->album_type = a->type;
@@ -489,6 +491,8 @@ bool details_track_span(const detail_doc *d, int *first, int *count)
 /* The finished load into its document, unless the document moved on. */
 static void apply(detail_doc *d)
 {
+	/* The card's picture stays: the same one, fetched already. */
+	d->preview = false;
 	if (job.result != 0) {
 		d->state = DETAIL_FAILED;
 		snprintf(d->error, sizeof(d->error), "%s", job.error);
@@ -501,7 +505,8 @@ static void apply(detail_doc *d)
 	if (job.kind == DETAIL_PLAYLIST) {
 		const sp_playlist_info *p = &job.playlist;
 		snprintf(d->title, sizeof(d->title), "%s", p->name);
-		snprintf(d->art, sizeof(d->art), "%s", p->art);
+		if (!d->art[0])
+			snprintf(d->art, sizeof(d->art), "%s", p->art);
 		d->count = 0;
 		d->next_from = 0;
 		append_page(d);
@@ -512,8 +517,11 @@ static void apply(detail_doc *d)
 	} else {
 		const sp_artist *a = &job.artist;
 		snprintf(d->title, sizeof(d->title), "%s", a->name);
-		snprintf(d->art, sizeof(d->art), "%s", a->art_large);
-		snprintf(d->art_small, sizeof(d->art_small), "%s", a->art_small);
+		if (!d->art[0])
+			snprintf(d->art, sizeof(d->art), "%s", a->art_large);
+		if (!d->art_small[0])
+			snprintf(d->art_small, sizeof(d->art_small), "%s",
+			         a->art_small);
 		d->total_tracks = a->track_count;
 		free(d->bio);
 		d->bio = NULL;
@@ -1130,6 +1138,42 @@ void details_open_track(app_tab tab, const sp_track *list, int count,
 	d->year = t->year;
 }
 
+static const detail_doc *card;
+
+void details_set_card(const detail_doc *doc)
+{
+	card = doc;
+}
+
+/* `d`'s header from the card, when it is of the same thing, or a track of
+ * the album being opened. */
+static void seed(detail_doc *d)
+{
+	if (!card || card == d)
+		return;
+	if (card->kind == DETAIL_TRACK && d->kind == DETAIL_ALBUM) {
+		if (card->count <= 0 || !card->tracks)
+			return;
+		const sp_track *t = &card->tracks[card->selected];
+		if (strcmp(t->album_uri, d->uri) != 0)
+			return;
+		snprintf(d->title, sizeof(d->title), "%s", t->album);
+		snprintf(d->subtitle, sizeof(d->subtitle), "%s", t->artist);
+		snprintf(d->art, sizeof(d->art), "%s", t->art_large);
+		snprintf(d->art_small, sizeof(d->art_small), "%s", t->art_small);
+	} else if (strcmp(card->uri, d->uri) == 0) {
+		memcpy(d->title, card->title, sizeof(d->title));
+		memcpy(d->subtitle, card->subtitle, sizeof(d->subtitle));
+		memcpy(d->art, card->art, sizeof(d->art));
+		memcpy(d->art_small, card->art_small, sizeof(d->art_small));
+		memcpy(d->resume, card->resume, sizeof(d->resume));
+		d->total_tracks = card->total_tracks;
+	} else {
+		return;
+	}
+	d->preview = true;
+}
+
 static void open_entity(app_tab tab, detail_kind kind, const char *uri)
 {
 	if (!uri || !uri[0] || !stack_of(tab))
@@ -1154,6 +1198,7 @@ static void open_entity(app_tab tab, detail_kind kind, const char *uri)
 			d->capacity = DETAIL_PLAYLIST_MAX;
 		}
 	}
+	seed(d);
 }
 
 void details_open_album(app_tab tab, const char *uri)

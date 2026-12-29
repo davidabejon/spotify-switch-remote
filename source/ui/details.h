@@ -156,6 +156,12 @@ typedef struct {
 	bool preview;
 } detail_doc;
 
+/* The card the ficha column shows, or NULL; once per frame. An album,
+ * artist or playlist opened from it starts with what it already says and
+ * its picture (`preview` set until the load is applied), so nothing blinks
+ * on the way in. */
+void details_set_card(const detail_doc *card);
+
 /* True while `tab` shows a detail instead of its own view. */
 bool details_active(app_tab tab);
 /* The detail on screen in `tab`, or NULL. The view may change `selected`

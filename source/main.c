@@ -565,6 +565,7 @@ static const detail_doc *top_detail_sync(void)
 		/* The list's thumbnail of it, scaled up, until it comes. */
 		artwork_set_preview(&detail_art, detail_art_small);
 	}
+	details_set_card(doc);
 	return doc;
 }
 
