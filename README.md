@@ -72,8 +72,8 @@ handheld mode everything can also be used by touch.
 
 ## Remote control
 
-On the Playing tab, **Devices** (or a click of the right stick) lists your
-Spotify Connect devices. Pick one and the Switch controls it: play, pause,
+On the Playing tab, the line saying where the music plays, above the title (or a
+click of the right stick), lists your Spotify Connect devices. Pick one and the Switch controls it: play, pause,
 skip, seek, shuffle, repeat, volume (when the device allows it), its queue, and
 playing songs and lists from any tab. If the Switch was playing, the same song
 goes on there; pick **This Switch** to bring it back. The Switch is only a

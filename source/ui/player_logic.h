@@ -149,11 +149,10 @@ static inline ui_rect player_link_rect(int link, int artist_w)
 }
 
 /* The lyrics button, right of the download's: as X. With it the left side
- * is as wide as the queue's button on the right. Another device's track is
- * not downloaded here, so then it takes the download's place. */
-static inline ui_rect player_lyrics_rect(bool remote)
+ * is as wide as the queue's button on the right. */
+static inline ui_rect player_lyrics_rect(void)
 {
-	ui_rect r = { PLAYER_LEFT + (remote ? 0 : TOUCH_MIN + SP_2),
+	ui_rect r = { PLAYER_LEFT + TOUCH_MIN + SP_2,
 	              PLAYER_CONTROLS_CY - TOUCH_MIN / 2,
 	              PLAYER_LYRICS_W, TOUCH_MIN };
 	return r;
@@ -164,17 +163,6 @@ static inline ui_rect player_download_rect(void)
 {
 	ui_rect r = { PLAYER_LEFT, PLAYER_CONTROLS_CY - TOUCH_MIN / 2,
 	              TOUCH_MIN, TOUCH_MIN };
-	return r;
-}
-
-/* The devices button, right of the lyrics'. */
-#define PLAYER_DEVICES_W 72
-
-static inline ui_rect player_devices_rect(bool remote)
-{
-	ui_rect r = player_lyrics_rect(remote);
-	r.x += r.w + SP_1;
-	r.w = PLAYER_DEVICES_W;
 	return r;
 }
 

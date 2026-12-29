@@ -50,7 +50,7 @@ static C2D_Text idle_text, stage_text, upnext_title;
 static C2D_Text failed_title, failed_body, seek_wait_text;
 static C2D_Text letter_text[GLYPH_COUNT];
 static C2D_Text hint_pause, hint_play, hint_retry, hint_back, hint_lyrics;
-static C2D_Text hint_queue, hint_volume, hint_devices, devices_label;
+static C2D_Text hint_queue, hint_volume, hint_devices;
 static C2D_Text devices_key;
 static C2D_Text device_text, minus_text, plus_text;
 static C2D_Text title_text, artist_text, album_text, queue_text;
@@ -85,8 +85,8 @@ static press_state press_control[PLAYER_CONTROL_COUNT];
 static press_state press_link[PLAYER_LINK_COUNT];
 static press_state press_save, press_lyrics;
 static press_state press_devices, press_volume[2];
-/* What parse_static's lines about the device were parsed from. */
-static char parsed_device[192];
+/* What parse_static's idle message and device line were parsed from. */
+static char parsed_device[192], parsed_idle[192];
 static press_state press_next[UPNEXT_ROWS];
 static press_state press_glyph[GLYPH_COUNT];
 static touch_track touch = { -1 };
@@ -245,31 +245,51 @@ static int link_text_width(int link)
 	return link_rect(link).w;
 }
 
-/* What the lines about the device say now. */
+/* The device line: its icon, the name and a chevron, which say it opens
+ * the list. No wider than the column left of the panel, where it goes
+ * with a failed track. */
+#define CHEVRON_W 7
+#define DEVICE_LINE_EXTRA (ICON_S + 2 * SP_1 + CHEVRON_W)
+#define DEVICE_TEXT_W (GFX_PANEL_X - PLAYER_LEFT - DEVICE_LINE_EXTRA)
+
+/* Where the music plays, now. With nothing playing the message over the
+ * line says the rest, so only the name. */
 static void device_line(char *out, size_t size)
 {
-	if (info.idle_note)
-		snprintf(out, size, "%s", info.idle_note);
-	else if (info.remote && info.volume_usable)
+	if (!info.remote)
+		snprintf(out, size, "%s", tr(STR_DEVICES_THIS));
+	else if (info.phase == PLAYER_PHASE_IDLE)
+		snprintf(out, size, "%s", info.device);
+	else if (info.volume_usable)
 		snprintf(out, size, tr(STR_REMOTE_VOLUME_FMT), info.device,
 		         info.volume);
-	else if (info.remote)
-		snprintf(out, size, tr(STR_REMOTE_PLAYING_ON_FMT), info.device);
 	else
-		out[0] = '\0';
+		snprintf(out, size, tr(STR_REMOTE_PLAYING_ON_FMT), info.device);
+}
+
+static const char *idle_message(void)
+{
+	return info.idle_note ? info.idle_note : tr(STR_PLAYER_IDLE);
+}
+
+/* True once either differs from what is on the screen. */
+static bool device_text_stale(void)
+{
+	char line[sizeof(parsed_device)];
+	device_line(line, sizeof(line));
+	return strcmp(parsed_device, line) != 0 ||
+	       strcmp(parsed_idle, idle_message()) != 0;
 }
 
 static void parse_static(void)
 {
 	C2D_TextBufClear(static_buf);
 	device_line(parsed_device, sizeof(parsed_device));
-	parse_fitted(&idle_text, static_buf,
-	             info.idle_note ? info.idle_note : tr(STR_PLAYER_IDLE),
-	             TXT_CUERPO, SCREEN_BOTTOM_W);
+	snprintf(parsed_idle, sizeof(parsed_idle), "%s", idle_message());
+	parse_fitted(&idle_text, static_buf, parsed_idle, TXT_CUERPO,
+	             SCREEN_BOTTOM_W);
 	parse_fitted(&device_text, static_buf, parsed_device, TXT_META,
-	             PLAYER_COL_W);
-	parse_fitted(&devices_label, static_buf, tr(STR_DEVICES), TXT_META,
-	             PLAYER_DEVICES_W - SP_1);
+	             DEVICE_TEXT_W);
 	parse(&hint_devices, static_buf, tr(STR_DEVICES));
 	parse(&devices_key, static_buf, "RS");
 	parse(&minus_text, static_buf, "-");
@@ -375,10 +395,8 @@ static void parse_times(void)
 static void ensure_parsed(void)
 {
 	bool lang_changed = parsed_lang != lang_get();
-	char line[sizeof(parsed_device)];
-	device_line(line, sizeof(line));
 	if (lang_changed || parsed_stage != info.stage ||
-	    strcmp(parsed_device, line) != 0 ||
+	    device_text_stale() ||
 	    strcmp(parsed_error, info.error) != 0) {
 		parse_static();
 		parsed_stage = info.stage;
@@ -524,20 +542,38 @@ static int free_middle(void)
 	return (TAB_H + SCREEN_H - BAR_H) / 2;
 }
 
-/* With nothing playing there is no transport row to sit in: the devices
- * button goes centred under the message. */
+/* The device line, as touched and drawn: over the title; centred under
+ * the message with nothing playing; with a failed track, in the transport
+ * row's left end, clear of the notice. */
 static ui_rect devices_rect(void)
 {
-	if (info.phase != PLAYER_PHASE_IDLE)
-		return player_devices_rect(info.remote);
-	ui_rect r = { GFX_PANEL_X + (SCREEN_BOTTOM_W - PLAYER_DEVICES_W) / 2,
-	              free_middle(), PLAYER_DEVICES_W, TOUCH_MIN };
+	int w = DEVICE_LINE_EXTRA +
+	        ui_px_ceil(ui_text_width(&device_text, TXT_META));
+	ui_rect r = { PLAYER_COL_X,
+	              player_link_rect(PLAYER_LINK_TRACK, 0).y - TOUCH_MIN + SP_1,
+	              w, TOUCH_MIN };
+	if (info.phase == PLAYER_PHASE_IDLE) {
+		r.x = GFX_PANEL_X + (SCREEN_BOTTOM_W - w) / 2;
+		r.y = free_middle();
+	} else if (info.phase == PLAYER_PHASE_FAILED) {
+		r.x = PLAYER_LEFT;
+		r.y = PLAYER_CONTROLS_CY - TOUCH_MIN / 2;
+	}
 	return r;
+}
+
+/* The line's centre: over the title it sits low in its touch zone, clear
+ * of up next. */
+static int device_line_cy(ui_rect r)
+{
+	if (info.phase == PLAYER_PHASE_IDLE || info.phase == PLAYER_PHASE_FAILED)
+		return r.y + r.h / 2;
+	return player_device_cy();
 }
 
 static bool save_enabled(void)
 {
-	return save_shown() && !info.remote && !info.offline &&
+	return save_shown() && !info.offline &&
 	       (info.saved == DL_BUTTON_DOWNLOAD ||
 	                        info.saved == DL_BUTTON_RETRY);
 }
@@ -780,7 +816,7 @@ static player_action handle_touch(u32 down, u32 held, u32 up, bool *owned)
 			         ui_rect_contains(player_download_rect(), x, y))
 				hit = SAVE_CONTROL;
 			else if (save_shown() &&
-			         ui_rect_contains(player_lyrics_rect(info.remote), x, y))
+			         ui_rect_contains(player_lyrics_rect(), x, y))
 				hit = LYRICS_CONTROL;
 			for (int i = 0; hit < 0 && i < info.next_count; i++)
 				if (player_links_enabled(info.phase) &&
@@ -1009,10 +1045,7 @@ int view_player_value(void)
 
 bool view_player_dirty(void)
 {
-	char line[sizeof(parsed_device)];
-	device_line(line, sizeof(line));
-	if (!drawn_valid || parsed_lang != lang_get() ||
-	    strcmp(parsed_device, line) != 0)
+	if (!drawn_valid || parsed_lang != lang_get() || device_text_stale())
 		return true;
 	player_look look = current_look();
 	return !same_look(&look, &drawn);
@@ -1083,8 +1116,6 @@ static void draw_link(int link, const C2D_Text *text, float scale,
  * a check once on the card. */
 static void draw_saved(const player_look *look)
 {
-	if (look->remote)
-		return;
 	ui_rect r = player_download_rect();
 	bool wants = look->saved == DL_BUTTON_DOWNLOAD ||
 	             look->saved == DL_BUTTON_RETRY;
@@ -1111,7 +1142,7 @@ static void draw_chips(const player_look *look)
 	bool glyphs = !look->touch_mode;
 	if (look->saved != (dl_button)-1) {
 		ui_control_look button = { .pressed = look->lyrics_pressed };
-		ui_glyph_button(player_lyrics_rect(look->remote),
+		ui_glyph_button(player_lyrics_rect(),
 		                look->lyrics ? UI_BUTTON_PRIMARY
 		                             : UI_BUTTON_SECONDARY, button,
 		                glyphs ? &letter_text[GLYPH_X] : NULL,
@@ -1129,16 +1160,25 @@ static void draw_chips(const player_look *look)
 	}
 }
 
-/* The devices button, the volume's two and where the music plays: in
- * every phase. */
+/* Where the music plays, which opens the devices, and the other device's
+ * volume buttons: in every phase. */
 static void draw_remote(const player_look *look)
 {
-	ui_control_look button = { .pressed = look->devices_pressed };
-	ui_button(devices_rect(), UI_BUTTON_SECONDARY, button,
-	          &devices_label, NULL);
-	if (!look->remote)
-		return;
-	if (look->volume_usable)
+	ui_rect r = devices_rect();
+	int shift = look->devices_pressed ? PRESS_SHIFT : 0;
+	int x = r.x + shift, cy = device_line_cy(r) + shift;
+	u32 ink = look->phase == PLAYER_PHASE_FAILED && info.refused
+	          ? COL_TINTA : look->remote ? COL_CLOROFILA : COL_TEXTO_2;
+	C2D_Image speaker = icon_image(ICON_SPEAKER);
+	ui_icon(&speaker, x, cy - ICON_S / 2, ink);
+	x += ICON_S + SP_1;
+	ui_text(&device_text, x, cy, TXT_META, ink);
+	x += ui_px_ceil(ui_text_width(&device_text, TXT_META)) + SP_1;
+	/* The chevron, row by row, pointing down. */
+	for (int i = 0; i * 2 < CHEVRON_W; i++)
+		ui_fill((ui_rect){ x + i, cy - 2 + i, CHEVRON_W - 2 * i, 1 },
+		        ink);
+	if (look->remote && look->volume_usable)
 		for (int i = 0; i < 2; i++) {
 			ui_control_look volume = {
 				.pressed = look->volume_pressed[i] };
@@ -1146,9 +1186,6 @@ static void draw_remote(const player_look *look)
 			          UI_BUTTON_SECONDARY, volume,
 			          i ? &plus_text : &minus_text, NULL);
 		}
-	if (look->phase != PLAYER_PHASE_IDLE)
-		ui_text(&device_text, PLAYER_COL_X, player_device_cy(),
-		        TXT_META, COL_CLOROFILA);
 }
 
 /* The tracks that follow, each a row that plays it. */
@@ -1347,7 +1384,7 @@ void view_player_draw_bottom(void)
 
 	switch (look.phase) {
 	case PLAYER_PHASE_IDLE:
-		/* A single message: centred (3.3), over the devices button. */
+		/* A single message: centred (3.3), over the device line. */
 		ui_text_centered(&idle_text, GFX_PANEL_X + SCREEN_BOTTOM_W / 2,
 		                 middle - SP_4,
 		                 TXT_CUERPO, COL_TEXTO);

@@ -72,8 +72,8 @@ portátil todo se puede usar también con el táctil.
 
 ## Control remoto
 
-En la pestaña de reproducción, **Dispositivos** (o pulsar el stick derecho)
-muestra tus dispositivos de Spotify Connect. Elige uno y la Switch lo controla:
+En la pestaña de reproducción, la línea que dice dónde suena, sobre el título
+(o pulsar el stick derecho), muestra tus dispositivos de Spotify Connect. Elige uno y la Switch lo controla:
 reproducir, pausar, saltar, avanzar, aleatorio, repetición, volumen (si el
 dispositivo lo permite), su cola, y poner canciones y listas desde cualquier
 pestaña. Si la Switch estaba sonando, la misma canción sigue allí; elige **Esta

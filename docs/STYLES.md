@@ -398,11 +398,12 @@ Sigue la pantalla «Reproduciendo» de Spotify en televisión, con la identidad 
 
 Los botones de letra y cola llevan su glifo (X, Y), así que la barra de botones no los repite.
 
-El botón «Dispositivos», a la derecha del de letra, está en todas las fases; su glifo (RS, el
-stick derecho pulsado) va en la barra de botones. Abre una página con la lista de filas «Esta
-Switch» y los dispositivos de Spotify Connect. Al controlar otro dispositivo, una línea
-`clorofila` sobre el título dice dónde suena, y «-» y «+» a la izquierda de la cola cambian su
-volumen (cruceta arriba y abajo).
+Los dispositivos no tienen botón: los abre la línea que dice dónde suena (icono de altavoz,
+nombre y galón), sobre el título. Es `texto2` con «Esta Switch» y `clorofila` al controlar otro
+dispositivo, cuando «-» y «+» a la izquierda de la cola cambian además su volumen (cruceta arriba
+y abajo). Sin nada sonando va centrada bajo el mensaje; con una canción fallida, a la izquierda
+de la fila inferior. El glifo de la barra de botones (RS, el stick derecho pulsado) hace lo
+mismo. Abre una página con la lista de filas «Esta Switch» y los dispositivos de Spotify Connect.
 
 ### 7.2 Cola
 
