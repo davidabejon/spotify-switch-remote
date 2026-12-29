@@ -13,7 +13,7 @@
 #include <stddef.h>
 
 #define UPDATE_HOST "api.github.com"
-#define UPDATE_PATH "/repos/davidabejon/spotify-switch/releases/latest"
+#define UPDATE_PATH "/repos/davidabejon/spotify-switch-remote/releases/latest"
 
 typedef enum {
 	UPDATE_FETCH_OK = 0,
