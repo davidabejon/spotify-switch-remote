@@ -302,11 +302,12 @@ static void parse_track(void)
 	                                           : tr(STR_UNKNOWN_ARTIST);
 	const char *album = info.track->album[0] ? info.track->album
 	                                         : tr(STR_UNKNOWN_ALBUM);
-	parse_link(PLAYER_LINK_TRACK, &title_text, name, TXT_TITULO,
+	parse_link(PLAYER_LINK_TRACK, &title_text, name, TXT_PLAYER_TITLE,
 	           link_text_width(PLAYER_LINK_TRACK));
-	parse_link(PLAYER_LINK_ARTIST, &artist_text, artist, TXT_CUERPO, 0);
+	parse_link(PLAYER_LINK_ARTIST, &artist_text, artist, TXT_PLAYER_ARTIST,
+	           0);
 	box_w[PLAYER_LINK_ARTIST] = link_text_width(PLAYER_LINK_ARTIST);
-	parse_link(PLAYER_LINK_ALBUM, &album_text, album, TXT_CUERPO,
+	parse_link(PLAYER_LINK_ALBUM, &album_text, album, TXT_PLAYER_ALBUM,
 	           link_text_width(PLAYER_LINK_ALBUM));
 }
 
@@ -986,13 +987,13 @@ static void draw_upnext(const player_look *look)
 static void draw_track(const player_look *look)
 {
 	draw_upnext(look);
-	draw_link(PLAYER_LINK_TRACK, &title_text, TXT_TITULO,
+	draw_link(PLAYER_LINK_TRACK, &title_text, TXT_PLAYER_TITLE,
 	          look->link[PLAYER_LINK_TRACK], COL_TEXTO,
 	          look->rolls[PLAYER_LINK_TRACK]);
-	draw_link(PLAYER_LINK_ARTIST, &artist_text, TXT_CUERPO,
+	draw_link(PLAYER_LINK_ARTIST, &artist_text, TXT_PLAYER_ARTIST,
 	          look->link[PLAYER_LINK_ARTIST], COL_TEXTO_2,
 	          look->rolls[PLAYER_LINK_ARTIST]);
-	draw_link(PLAYER_LINK_ALBUM, &album_text, TXT_CUERPO,
+	draw_link(PLAYER_LINK_ALBUM, &album_text, TXT_PLAYER_ALBUM,
 	          look->link[PLAYER_LINK_ALBUM], COL_TEXTO_2,
 	          look->rolls[PLAYER_LINK_ALBUM]);
 	draw_saved(look);
@@ -1169,7 +1170,7 @@ void view_player_draw_bottom(void)
 	draw_hints(&look);
 	if (look.bubble != STR_COUNT) {
 		C2D_Image icon = icon_image(bubble_ok ? ICON_NOTE : ICON_ERROR);
-		/* Between up next and the title, over neither. */
+		/* Just above the title, over the end of up next. */
 		ui_rect r = list_bubble_rect(
 			ui_bubble_content_width(&seek_wait_text));
 		r.x = PLAYER_COL_X + (PLAYER_COL_W - r.w) / 2;

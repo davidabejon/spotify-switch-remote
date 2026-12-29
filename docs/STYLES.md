@@ -391,7 +391,7 @@ Sigue la pantalla «Reproduciendo» de Spotify en televisión, con la identidad 
 |---|---|
 | Izquierda | Carátula en su sitio de siempre, o la letra sobre ella |
 | Arriba derecha | «A continuación»: las dos pistas siguientes, que se tocan para saltar |
-| Derecha, alineado con la base de la carátula | Título (`t_titulo`), artista y álbum, todos enlaces |
+| Derecha, alineado con la base de la carátula | Título (90 px), artista (68 px) y álbum (59 px), uno por línea de 96 px, todos enlaces |
 | Todo el ancho | Tiempo, barra de progreso y duración |
 | Fila inferior | Descarga a la izquierda; aleatorio, anterior, pausa, siguiente y repetición centrados; letra y cola a la derecha |
 
