@@ -461,9 +461,13 @@ static void lyrics_sync(void)
 {
 	const sp_track *track = lyrics_setting && top_music_on(player_phase_now())
 	                        ? player_track() : NULL;
+	/* A track restored from the last session asks too: its words can be
+	 * read before it plays. */
+	player_phase phase = player_phase_now();
 	lyrics_feed_tick(track,
 	                 lyrics_may_ask(lyrics_setting, net_online,
-	                                player_phase_now() == PLAYER_PHASE_PLAYING,
+	                                phase == PLAYER_PHASE_PLAYING ||
+	                                phase == PLAYER_PHASE_RESTORED,
 	                                player_preparation_running()));
 	/* The document even with them off: they fade out over it. */
 	const lyrics_doc *doc = lyrics_setting ? lyrics_feed_doc() : NULL;
