@@ -48,6 +48,7 @@ static C2D_Text kicker_text, name_text, place_text;
 static C2D_Text next_text, end_text, title_text, artist_text;
 /* The track playing, as parsed: its title's width, and its URI. */
 static int title_w;
+static unsigned seen_revision;
 static char playing[sizeof(((sp_track *)0)->uri)];
 /* What the header was parsed from. */
 static queue_origin origin;
@@ -171,6 +172,19 @@ void view_queue_set(const queue_info *next)
 		snprintf(playing, sizeof(playing), "%s", now ? now->uri : "");
 		name_ms = osGetTime();
 		stale = true;
+	}
+	/* Named after they were listed: the same places, read again. */
+	if (info.revision != seen_revision) {
+		seen_revision = info.revision;
+		stale = true;
+		if (!opening) {
+			int first = list.first, selected = list.selected;
+			track_list_set_order(&list, upcoming);
+			track_list_set(&list, info.tracks, count, selected);
+			track_list_scroll_to(&list, first);
+			memcpy(seen, upcoming, (size_t)count * sizeof(seen[0]));
+			seen_count = count;
+		}
 	}
 	if (info.origin->kind != origin.kind ||
 	    strcmp(info.origin->name, origin.name) != 0) {
@@ -390,7 +404,7 @@ static void tick(void)
 /* The rows never include the track playing. */
 static bool removable(void)
 {
-	return focused_track() >= 0;
+	return !info.read_only && focused_track() >= 0;
 }
 
 static void queue(queue_view_action action, const press_state *press)
@@ -479,6 +493,8 @@ queue_view_action view_queue_update(u32 down)
 	if ((down & KEY_A) && focused_track() >= 0) {
 		press_begin(&press_glyph[GLYPH_A]);
 		queue(QUEUE_VIEW_PLAY, track_list_focused_press(&list));
+	} else if ((down & KEY_X) && info.read_only && focused_track() >= 0) {
+		show_bubble(STR_REMOTE_NO_REMOVE, false);
 	} else if ((down & KEY_X) && removable()) {
 		press_begin(&press_glyph[GLYPH_X]);
 		int track = focused_track();

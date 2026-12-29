@@ -35,6 +35,7 @@ bool shuffle_on;
 queue_repeat repeat_mode;
 queue_kind queue_source;
 static char queue_playlist[SP_URI_MAX];   /* QUEUE_PLAYLIST: its URI... */
+static char context_uri[192];              /* queue_context */
 static int queue_next_from;               /* ...and the first item not read */
 /* QUEUE_RADIO: the seed is this many tracks before the last; it moves back
  * while batches bring nothing new. */
@@ -119,6 +120,7 @@ static void queue_play(spotify_session *session, const sp_track *tracks,
 	memcpy(playback_queue, tracks, (size_t)count * sizeof(playback_queue[0]));
 	playback_queue_count = count;
 	queue_source = source;
+	context_uri[0] = '\0';
 	queue_seed_back = 0;
 	queue_serial++;
 	queue_retry_at = 0;
@@ -183,6 +185,8 @@ void queue_play_list(spotify_session *session, const detail_doc *doc)
 	queue_from = origin_of(doc);
 	queue_play(session, doc->tracks, doc->count, doc->selected,
 	           pages ? QUEUE_PLAYLIST : QUEUE_LIST);
+	if (doc->kind != DETAIL_TRACK)
+		snprintf(context_uri, sizeof(context_uri), "%s", doc->uri);
 	if (pages) {
 		snprintf(queue_playlist, sizeof(queue_playlist), "%s", doc->uri);
 		queue_next_from = doc->next_from;
@@ -209,8 +213,42 @@ void queue_play_rows(spotify_session *session, const detail_doc *doc)
 	if (n > 0) {
 		queue_from = origin_of(doc);
 		queue_play(session, list, n, at, QUEUE_LIST);
+		snprintf(context_uri, sizeof(context_uri), "%s", doc->uri);
 	}
 	free(list);
+}
+
+const char *queue_context(void)
+{
+	return context_uri;
+}
+
+void queue_play_handoff(spotify_session *session, const sp_track *tracks,
+                        int count, uint32_t position_ms, bool paused,
+                        const char *context)
+{
+	if (count <= 0)
+		return;
+	if (count > PLAYBACK_QUEUE_MAX)
+		count = PLAYBACK_QUEUE_MAX;
+	memcpy(playback_queue, tracks, (size_t)count * sizeof(playback_queue[0]));
+	playback_queue_count = count;
+	/* A track on its own goes on as a radio. */
+	queue_source = count > 1 ? QUEUE_LIST : QUEUE_RADIO;
+	queue_from.kind = count > 1 ? ORIGIN_LIST : ORIGIN_RADIO;
+	snprintf(queue_from.name, sizeof(queue_from.name), "%s",
+	         count > 1 ? "" : tracks[0].name);
+	snprintf(context_uri, sizeof(context_uri), "%s", context);
+	queue_seed_back = 0;
+	queue_serial++;
+	queue_retry_at = 0;
+	queue_feed_cancel();
+	queue_open = false;
+	queue_gone_count = queue_gone_next = 0;
+	player_forget_resume();
+	queue_order_start(playback_order, count, 0, false, &queue_rng);
+	queue_pos = 0;
+	player_play_at(session, 0, position_ms, paused);
 }
 
 /* What a load brought, onto the end of the queue: in a shuffled list,
@@ -412,6 +450,10 @@ void queue_restore(spotify_session *session)
 	queue_retry_at = 0;
 	queue_gone_count = queue_gone_next = 0;
 	queue_open = false;
+	/* Only what the file says of the list. */
+	snprintf(context_uri, sizeof(context_uri), "%s",
+	         queue_source == QUEUE_PLAYLIST ? queue_playlist
+	         : queue_from.kind == ORIGIN_LIKED ? SP_LIKED_URI : "");
 
 	player_restore(session, h.position_ms);
 }

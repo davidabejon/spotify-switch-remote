@@ -24,6 +24,12 @@
 #define MBEDTLS_NO_PLATFORM_ENTROPY
 #define MBEDTLS_ENTROPY_HARDWARE_ALT
 
+/* Workers and the dealer's socket use TLS at once, and they share the DRBG
+ * and the trust anchors' keys (RSA caches into them on use): mbedTLS locks
+ * both, through the mutexes of threading_alt.h. */
+#define MBEDTLS_THREADING_C
+#define MBEDTLS_THREADING_ALT
+
 /* ------------------------------------------------------------------- crypto */
 #define MBEDTLS_ENTROPY_C
 #define MBEDTLS_CTR_DRBG_C

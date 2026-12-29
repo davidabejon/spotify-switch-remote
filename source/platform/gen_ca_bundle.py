@@ -34,6 +34,7 @@ HOSTS = [
     "apresolve.spotify.com",         # which access point to dial
     "spclient.wg.spotify.com",       # metadata, playlists, storage-resolve
     "api.spotify.com",               # /v1/me: the profile picture
+    "dealer.spotify.com",            # the websocket of Connect (dealer)
     "i.scdn.co",                     # cover art
     "lrclib.net",                    # synced lyrics
     "api.github.com",                # the latest release (update3ds)

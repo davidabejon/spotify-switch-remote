@@ -2,7 +2,7 @@
 
 Unofficial Spotify client for the Nintendo Switch. It plays the music **on the
 console itself**: it is a port of [3DSpotify](https://github.com/davidabejon/3DSpotify)
-to the Switch, not a remote control for another device.
+to the Switch. It can also [control another device](#remote-control).
 
 [Español](README_es.md)
 
@@ -62,11 +62,26 @@ or scan the QR. The credential is saved on the SD card.
 | **Y** | Search, queue or shuffle, as the button bar says |
 | **L / R**, **ZL / ZR** | Change tab |
 | **D-pad / left stick** | Move; on the Playing tab, change track |
+| **D-pad up / down** | Volume of the other device, while controlling one |
+| **Right stick click** | Devices, on the Playing tab |
 | **−** | Change language |
 | **+** | Exit |
 
 The bar at the bottom shows what each button does on the current screen. In
 handheld mode everything can also be used by touch.
+
+## Remote control
+
+On the Playing tab, the line saying where the music plays, above the title (or a
+click of the right stick), lists your Spotify Connect devices. Pick one and the Switch controls it: play, pause,
+skip, seek, shuffle, repeat, volume (when the device allows it), its queue, and
+playing songs and lists from any tab. If the Switch was playing, the same song
+goes on there; pick **This Switch** to bring it back. The Switch is only a
+controller: it does not show up as a device in other Spotify apps.
+
+This uses an undocumented Spotify API, which can change or stop working at any
+time. Tracks cannot be removed from another device's queue, and the sleep timer
+is off while controlling one.
 
 ## Lyrics
 

@@ -384,9 +384,9 @@ Result ctru_socInit(u32 *buffer, u32 size)
 	(void)buffer;
 	(void)size;
 	/* The default has 3 BSD sessions; the app's threads (player, loader,
-	 * covers, downloads) each block in one at a time. */
+	 * covers, downloads, the dealer's socket) each block in one at a time. */
 	SocketInitConfig cfg = *socketGetDefaultInitConfig();
-	cfg.num_bsd_sessions = 8;
+	cfg.num_bsd_sessions = 10;
 	cfg.sb_efficiency = 8;
 	return socketInitialize(&cfg);
 }
@@ -482,6 +482,7 @@ static u32 map_buttons(u64 k)
 		{ HidNpadButton_ZL, KEY_ZL }, { HidNpadButton_ZR, KEY_ZR },
 		{ HidNpadButton_Plus, KEY_START },
 		{ HidNpadButton_Minus, KEY_SELECT },
+		{ HidNpadButton_StickR, KEY_RSTICK },
 		{ HidNpadButton_Left, KEY_DLEFT },
 		{ HidNpadButton_Right, KEY_DRIGHT },
 		{ HidNpadButton_Up, KEY_DUP }, { HidNpadButton_Down, KEY_DDOWN },

@@ -81,6 +81,9 @@ void http_reply_free(http_reply *r);
  * such answer. */
 void http_watch_bearer(const char *token);
 bool http_take_rejected(void);
+/* The same notice, for a request made outside this module (the dealer's
+ * websocket upgrade). */
+void http_note_status(const char *bearer, int status);
 
 /* Keep-alive session: one TLS connection, many sequential requests to the
  * same host. Naming a 500-song list costs a full handshake per 50-track

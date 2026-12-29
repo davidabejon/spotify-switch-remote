@@ -108,7 +108,7 @@ const char spotify_ca_bundle[] =
 	"CAUw7C29C79Fv1C5qfPrmAESrciIxpg0X40KPMbp1ZWVbd4=\n"
 	"-----END CERTIFICATE-----\n"
 
-	/* DigiCert Global Root G2 -- login5.spotify.com, apresolve.spotify.com, spclient.wg.spotify.com, api.spotify.com */
+	/* DigiCert Global Root G2 -- login5.spotify.com, apresolve.spotify.com, spclient.wg.spotify.com, api.spotify.com, dealer.spotify.com */
 	"-----BEGIN CERTIFICATE-----\n"
 	"MIIDjjCCAnagAwIBAgIQAzrx5qcRqaC7KGSxHQn65TANBgkqhkiG9w0BAQsFADBh\n"
 	"MQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3\n"

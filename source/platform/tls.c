@@ -17,6 +17,7 @@
 #include "mbedtls/entropy.h"
 #include "mbedtls/net_sockets.h"
 #include "mbedtls/ssl.h"
+#include "mbedtls/threading.h"
 #include "mbedtls/x509_crt.h"
 #ifdef MBEDTLS_ERROR_C
 #include "mbedtls/error.h"
@@ -71,6 +72,33 @@ static struct {
 	bool                     have_ticket[TLS_TICKET_SLOTS];
 	int                      ticket_next;
 } g;
+
+/* The ticket ring, which connections on several threads read and replace.
+ * Held only to copy a session in or out, never across the network. */
+static LightLock ticket_lock; /* zero: unlocked */
+
+/* mbedTLS's mutexes (threading_alt.h). */
+static void mutex_init(mbedtls_threading_mutex_t *m)
+{
+	LightLock_Init(&m->lock);
+}
+
+static void mutex_free(mbedtls_threading_mutex_t *m)
+{
+	(void)m;
+}
+
+static int mutex_lock(mbedtls_threading_mutex_t *m)
+{
+	LightLock_Lock(&m->lock);
+	return 0;
+}
+
+static int mutex_unlock(mbedtls_threading_mutex_t *m)
+{
+	LightLock_Unlock(&m->lock);
+	return 0;
+}
 
 /* SOC has no cancellable resolver. Keep at most one outstanding lookup, with
  * owned arguments, and join it before socExit() can tear down the service.
@@ -194,6 +222,8 @@ int tls_global_init(void)
 	if (g.ready)
 		return 0;
 
+	/* Before any context is initialized: each creates its mutex. */
+	mbedtls_threading_set_alt(mutex_init, mutex_free, mutex_lock, mutex_unlock);
 	mbedtls_entropy_init(&g.entropy);
 	mbedtls_ctr_drbg_init(&g.drbg);
 	mbedtls_x509_crt_init(&g.anchors);
@@ -607,8 +637,19 @@ tls_conn *tls_connect(const char *host, u16 port, int timeout_ms,
 	if ((rc = mbedtls_ssl_set_hostname(&c->ssl, host)))
 		goto fail;
 	bool found = false;
-	const int slot = ticket_slot(host, &found);
-	if (found && (rc = mbedtls_ssl_set_session(&c->ssl, &g.ticket[slot])))
+	/* The offered master secret, to tell a resumption after the handshake:
+	 * the slot may hold another connection's session by then. */
+	unsigned char offered[sizeof(g.ticket[0].MBEDTLS_PRIVATE(master))] = {0};
+	LightLock_Lock(&ticket_lock);
+	for (int i = 0; i < TLS_TICKET_SLOTS && !found; i++)
+		if (g.have_ticket[i] && strcmp(g.ticket_host[i], host) == 0) {
+			found = true;
+			rc = mbedtls_ssl_set_session(&c->ssl, &g.ticket[i]);
+			memcpy(offered, g.ticket[i].MBEDTLS_PRIVATE(master),
+			       sizeof(offered));
+		}
+	LightLock_Unlock(&ticket_lock);
+	if (rc)
 		goto fail;
 
 	mbedtls_ssl_set_bio(&c->ssl, c, bio_send, bio_recv, NULL);
@@ -661,9 +702,8 @@ tls_conn *tls_connect(const char *host, u16 port, int timeout_ms,
 	if (peer)
 		mbedtls_x509_dn_gets(st->peer_cn, sizeof(st->peer_cn), &peer->subject);
 
-	/* Keep the ticket for the next connection to this host. The slot lookup
-	 * already ran before the handshake: a match is refreshed in place, a miss
-	 * lands on the ring's next victim. */
+	/* Keep the ticket for the next connection to this host: a match is
+	 * refreshed in place, a miss lands on the ring's next victim. */
 	mbedtls_ssl_session session;
 	mbedtls_ssl_session_init(&session);
 	rc = mbedtls_ssl_get_session(&c->ssl, &session);
@@ -671,10 +711,12 @@ tls_conn *tls_connect(const char *host, u16 port, int timeout_ms,
 		/* TLS 1.2 resumption retains the master secret; a rejected ticket
 		 * produces a new one. mbedTLS 3.6 has no public resumed accessor. */
 		st->resumed = found &&
-			memcmp(session.MBEDTLS_PRIVATE(master),
-			       g.ticket[slot].MBEDTLS_PRIVATE(master),
-			       sizeof(session.MBEDTLS_PRIVATE(master))) == 0;
+			memcmp(session.MBEDTLS_PRIVATE(master), offered,
+			       sizeof(offered)) == 0;
 	}
+	LightLock_Lock(&ticket_lock);
+	bool kept = false;
+	const int slot = ticket_slot(host, &kept);
 	mbedtls_ssl_session_free(&g.ticket[slot]);
 	mbedtls_ssl_session_init(&g.ticket[slot]);
 	if (rc == 0) {
@@ -685,6 +727,7 @@ tls_conn *tls_connect(const char *host, u16 port, int timeout_ms,
 		mbedtls_ssl_session_free(&session);
 		g.have_ticket[slot] = false;
 	}
+	LightLock_Unlock(&ticket_lock);
 
 	return c;
 
@@ -726,6 +769,18 @@ int tls_read(tls_conn *c, void *buf, size_t len)
 			return 0;
 		return n;
 	}
+}
+
+int tls_poll(tls_conn *c, int timeout_ms)
+{
+	if (mbedtls_ssl_check_pending(&c->ssl))
+		return 1;
+	struct pollfd p = { .fd = c->fd, .events = POLLIN };
+	int n = poll_abortable(c->host, "tls-idle", &p, timeout_ms);
+	if (n == 0)
+		return 0;
+	/* A hangup counts as readable: tls_read reports the end. */
+	return n < 0 || (p.revents & (POLLERR | POLLNVAL)) ? -1 : 1;
 }
 
 void tls_close(tls_conn *c)

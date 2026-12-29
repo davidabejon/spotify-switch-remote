@@ -33,6 +33,10 @@ typedef struct {
 	queue_repeat repeat;
 	bool adding;              /* a radio's next tracks are on their way */
 	bool wraps;               /* past the end it starts over */
+	/* Changes when the rows' contents change under the same places. */
+	unsigned revision;
+	/* Another device's queue: nothing can be removed from it. */
+	bool read_only;
 } queue_info;
 
 typedef enum {

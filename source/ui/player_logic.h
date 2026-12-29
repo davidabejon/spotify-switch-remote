@@ -15,7 +15,9 @@
  *
  * The links (STYLES.md 5.14) are touch only, TOUCH_MIN high (STYLES.md
  * 4.4): they open the track's, the artist's or the album's detail. There is
- * no volume of the app's own: the console's buttons set it. */
+ * no volume of the app's own: the console's buttons set it. Controlling
+ * another device (remote.h), its volume has two buttons left of the queue's,
+ * and the devices button, right of the lyrics', is there in every case. */
 #ifndef PLAYER_LOGIC_H
 #define PLAYER_LOGIC_H
 
@@ -162,6 +164,24 @@ static inline ui_rect player_download_rect(void)
 	ui_rect r = { PLAYER_LEFT, PLAYER_CONTROLS_CY - TOUCH_MIN / 2,
 	              TOUCH_MIN, TOUCH_MIN };
 	return r;
+}
+
+/* Another device's volume: down (`direction` < 0) or up, left of the
+ * queue's button. */
+static inline ui_rect player_volume_rect(int direction)
+{
+	int up = PLAYER_RIGHT - PLAYER_QUEUE_W - SP_1 - TOUCH_MIN;
+	ui_rect r = { direction > 0 ? up : up - SP_1 - TOUCH_MIN,
+	              PLAYER_CONTROLS_CY - TOUCH_MIN / 2, TOUCH_MIN,
+	              TOUCH_MIN };
+	return r;
+}
+
+/* The line that says where the music plays, between up next and the
+ * title: its vertical centre. */
+static inline int player_device_cy(void)
+{
+	return player_link_rect(PLAYER_LINK_TRACK, 0).y - SP_2;
 }
 
 /* The "Up next" heading, and row `row` of the tracks under it. */
